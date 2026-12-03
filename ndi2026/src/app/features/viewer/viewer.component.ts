@@ -19,8 +19,7 @@ export class ViewerComponent implements AfterViewInit, OnDestroy {
     if (!this.canvas) return;
 
     this.engine.init(this.canvas.nativeElement);
-    const cube = createMainScene(this.engine.scene);
-    this.engine.onUpdate((delta) => cube.update(delta));
+    createMainScene(this.engine.scene);
   }
 
   ngOnDestroy(): void {

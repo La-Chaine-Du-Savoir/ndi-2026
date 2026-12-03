@@ -1,18 +1,29 @@
-import { AmbientLight, Color, DirectionalLight, Scene } from 'three';
-import { Cube } from '../../three-objects/cube';
+import { AmbientLight, Color, DirectionalLight, HemisphereLight, Scene } from 'three';
+import { Actor } from '../../three-objects/actor';
 
-export function createMainScene(scene: Scene): Cube {
-  scene.background = new Color(0x1e293b);
+export function createMainScene(scene: Scene): Actor {
+  scene.background = new Color(0x1a2238);
 
-  const cube = new Cube();
-  cube.position.y = 0.5;
-  scene.add(cube);
+  // Ambiance forte et uniforme
+  scene.add(new HemisphereLight(0xffffff, 0xffffff, 2.2));
+  scene.add(new AmbientLight(0xffffff, 1.2));
 
-  scene.add(new AmbientLight(0xffffff, 1.4));
+  // Principale : dessus, légèrement devant
+  const top = new DirectionalLight(0xffffff, 3);
+  top.position.set(0, 8, 3);
+  scene.add(top);
 
-  const directionalLight = new DirectionalLight(0xffffff, 2.2);
-  directionalLight.position.set(5, 8, 6);
-  scene.add(directionalLight);
+  // Remplissages gauche et droite, côté caméra
+  const left = new DirectionalLight(0xffffff, 2);
+  left.position.set(-5, 2, 5);
+  scene.add(left);
 
-  return cube;
+  const right = new DirectionalLight(0xffffff, 2);
+  right.position.set(5, 2, 5);
+  scene.add(right);
+
+  const actor = new Actor();
+  scene.add(actor);
+  void actor.load('assets/models/antoine.glb');
+  return actor;
 }
