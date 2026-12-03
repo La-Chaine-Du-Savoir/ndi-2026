@@ -1,0 +1,14 @@
+[package]
+name = "ndi-server"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Zero external dependencies to keep binary size and build time minimal.
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

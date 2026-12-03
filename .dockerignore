@@ -1,0 +1,10 @@
+.git
+.github
+.idea
+.vscode
+skills
+ndi2026/node_modules
+ndi2026/dist
+ndi2026/.angular
+server/target
+*.log
