@@ -1,3 +1,14 @@
 /* You can add global styles to this file, and also import other style files */
 
 @import 'tailwindcss';
+@theme {
+  --color-abyss: #03045F;
+  --color-ocean: #0078B8;
+  --color-lagoon: #00B6DA;
+  --color-foam: #93E1F0;
+  --color-mist: #CEF1F9;
+  --color-stamp: #D62839;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}

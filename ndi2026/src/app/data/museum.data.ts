@@ -134,7 +134,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2021',
     year: '2021',
-    aaYear: '17 AA',
+    aaYear: '16 AA',
     wing: 'ecologie',
     icon: '🐯',
     titleOfficial: 'Protection de la faune sauvage',
@@ -145,7 +145,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2022',
     year: '2022',
-    aaYear: '18 AA',
+    aaYear: '17 AA',
     wing: 'spatial',
     icon: '🔭',
     titleOfficial: 'Télescope James Webb & IA Génératives',
@@ -156,7 +156,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2023',
     year: '2023',
-    aaYear: '19 AA',
+    aaYear: '18 AA',
     wing: 'reliques',
     icon: '🌉',
     titleOfficial: 'Sensibilisation à la santé mentale',
@@ -167,7 +167,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2025-2026',
     year: '2025 – 2026',
-    aaYear: '21-22 AA',
+    aaYear: '20-21 AA',
     wing: 'tech',
     icon: '⚡',
     titleOfficial: 'Quantique, Fusion & 20e Nuit de l’Info',
@@ -178,7 +178,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2027',
     year: '2027',
-    aaYear: '23 AA',
+    aaYear: '22 AA',
     wing: 'reliques',
     icon: '🏴‍☠️',
     titleOfficial: 'Crises géopolitiques de l’Océan Indien',
@@ -189,7 +189,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2028',
     year: '2028',
-    aaYear: '24 AA',
+    aaYear: '23 AA',
     wing: 'ecologie',
     icon: '🐾',
     titleOfficial: 'Traducteur Universel Inter-Espèces',
@@ -200,18 +200,18 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2029',
     year: '2029',
-    aaYear: '25 AA',
+    aaYear: '24 AA',
     wing: 'tech',
     icon: '📉',
     titleOfficial: 'Correction du marché de l’IA',
-    titleLore: 'Le Scandale Jensen',
+    titleLore: 'Le Scandale Hensen',
     officialText: 'Après une bulle spéculative, le secteur de l’IA se recentre sur des usages utiles et durables.',
-    loreText: 'Jensen Huang trompe sa femme pour au moins la 10e fois. Le marché de l’IA s’effondre (encore).'
+    loreText: 'Hensen Juang trompe sa femme pour au moins la 10e fois. Le marché de l’IA s’effondre (encore).'
   },
   {
     id: '2030',
     year: '2030',
-    aaYear: '26 AA',
+    aaYear: '25 AA',
     wing: 'tech',
     icon: '💡',
     titleOfficial: 'L’IA Frugale et Décarbonée',
@@ -222,7 +222,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2032',
     year: '2032',
-    aaYear: '28 AA',
+    aaYear: '27 AA',
     wing: 'ecologie',
     icon: '🌊',
     titleOfficial: 'Dépollution Totale des Océans',
@@ -233,7 +233,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2033',
     year: '2033',
-    aaYear: '29 AA',
+    aaYear: '28 AA',
     wing: 'reliques',
     icon: '👑',
     titleOfficial: 'Gouvernance numérique mondiale',
@@ -244,7 +244,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2034',
     year: '2034',
-    aaYear: '30 AA',
+    aaYear: '29 AA',
     wing: 'ecologie',
     icon: '🦝',
     titleOfficial: 'Forêts Urbaines Verticales Autonomes',
@@ -255,7 +255,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2035',
     year: '2035',
-    aaYear: '31 AA',
+    aaYear: '30 AA',
     wing: 'spatial',
     icon: '🌕',
     titleOfficial: 'Fusion Commerciale & Base Lunaire',
@@ -266,7 +266,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2036',
     year: '2036',
-    aaYear: '32 AA',
+    aaYear: '31 AA',
     wing: 'tech',
     icon: '🌐',
     titleOfficial: 'Internet Quantique Mondial',
@@ -277,7 +277,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2037-2039',
     year: '2037 – 2039',
-    aaYear: '33-35 AA',
+    aaYear: '32-34 AA',
     wing: 'spatial',
     icon: '🐧',
     titleOfficial: 'Protocole Intergalactique Open-Source',
@@ -288,7 +288,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2041-2043',
     year: '2041 – 2043',
-    aaYear: '37-39 AA',
+    aaYear: '36-38 AA',
     wing: 'ecologie',
     icon: '☕',
     titleOfficial: 'L’Âge d’Or de la Semaine de 15h',
@@ -299,7 +299,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2044-2045',
     year: '2044 – 2045',
-    aaYear: '40-41 AA',
+    aaYear: '39-40 AA',
     wing: 'spatial',
     icon: '🌠',
     titleOfficial: 'Paix Galactique & Colonisation',
@@ -310,7 +310,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
   {
     id: '2046',
     year: '2046',
-    aaYear: '42 AA',
+    aaYear: '41 AA',
     wing: 'reliques',
     icon: '🏛️',
     titleOfficial: 'Musée des Réussites & Mémoire Collective',

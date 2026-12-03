@@ -5,11 +5,11 @@ import { MUSEUM_EXHIBITS, MuseumWing } from '../data/museum.data';
   providedIn: 'root'
 })
 export class MuseumService {
-  // État réactif
   readonly loreMode = signal<boolean>(false);
   readonly selectedWing = signal<MuseumWing>('all');
+  readonly warningModalOpen = signal<boolean>(false);
+  private readonly hasAcceptedWarning = signal<boolean>(false);
 
-  // Liste filtrée automatiquement
   readonly filteredExhibits = computed(() => {
     const wing = this.selectedWing();
     if (wing === 'all') return MUSEUM_EXHIBITS;
@@ -17,7 +17,25 @@ export class MuseumService {
   });
 
   toggleLoreMode(): void {
-    this.loreMode.update((current) => !current);
+    if (!this.loreMode()) {
+      if (this.hasAcceptedWarning()) {
+        this.loreMode.set(true);
+      } else {
+        this.warningModalOpen.set(true);
+      }
+    } else {
+      this.loreMode.set(false);
+    }
+  }
+
+  confirmLoreMode(): void {
+    this.hasAcceptedWarning.set(true);
+    this.loreMode.set(true);
+    this.warningModalOpen.set(false);
+  }
+
+  cancelLoreMode(): void {
+    this.warningModalOpen.set(false);
   }
 
   selectWing(wing: MuseumWing): void {
