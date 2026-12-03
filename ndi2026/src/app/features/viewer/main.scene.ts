@@ -1,29 +1,46 @@
-import { AmbientLight, Color, DirectionalLight, HemisphereLight, Scene } from 'three';
+import { AmbientLight, Color, DirectionalLight, HemisphereLight, PointLight, Scene } from 'three';
 import { Actor } from '../../three-objects/actor';
+import { Museum } from '../../three-objects/museum';
 
-export function createMainScene(scene: Scene): Actor {
+const ACTOR_SCALE = 1.5; // taille d'Antoine (1 = taille du fichier .glb)
+
+const DIRECTIONAL_LIGHTS: { position: [number, number, number]; intensity: number }[] = [
+  { position: [0, 20, 0], intensity: 2.5 }, // dessus
+  { position: [0, 8, 15], intensity: 1.5 }, // devant
+  { position: [0, 8, -15], intensity: 1.5 }, // derrière
+  { position: [-15, 8, 0], intensity: 1.2 }, // gauche
+  { position: [15, 8, 0], intensity: 1.2 }, // droite
+];
+
+export function createMainScene(scene: Scene): { actor: Actor; museum: Museum } {
   scene.background = new Color(0x1a2238);
 
-  // Ambiance forte et uniforme
-  scene.add(new HemisphereLight(0xffffff, 0xffffff, 2.2));
-  scene.add(new AmbientLight(0xffffff, 1.2));
+  // Lumière d'ambiance
+  scene.add(new HemisphereLight(0xffffff, 0x8892a8, 2));
+  scene.add(new AmbientLight(0xffffff, 1));
 
-  // Principale : dessus, légèrement devant
-  const top = new DirectionalLight(0xffffff, 3);
-  top.position.set(0, 8, 3);
-  scene.add(top);
+  // Lumières directionnelles sous plusieurs angles
+  for (const { position, intensity } of DIRECTIONAL_LIGHTS) {
+    const light = new DirectionalLight(0xffffff, intensity);
+    light.position.set(...position);
+    scene.add(light);
+  }
 
-  // Remplissages gauche et droite, côté caméra
-  const left = new DirectionalLight(0xffffff, 2);
-  left.position.set(-5, 2, 5);
-  scene.add(left);
-
-  const right = new DirectionalLight(0xffffff, 2);
-  right.position.set(5, 2, 5);
-  scene.add(right);
+  const museum = new Museum(); // ajoute aussi deux lumières par salle
+  scene.add(museum);
 
   const actor = new Actor();
+  actor.position.copy(museum.start); // entrée de la première salle, pieds au sol
+  actor.rotation.y = Math.PI / 2; // regarde vers +X, vers les salles suivantes
+  actor.scale.setScalar(ACTOR_SCALE);
+
+  // Lampe qui suit Antoine
+  const lantern = new PointLight(0xfff0dd, 25, 12, 2);
+  lantern.position.set(0, 3, 1);
+  actor.add(lantern);
+
   scene.add(actor);
   void actor.load('assets/models/antoine.glb');
-  return actor;
+
+  return { actor, museum };
 }

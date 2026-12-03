@@ -1,42 +1,66 @@
-import { Box3, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { disposeObject } from '../utils/dispose';
 
+const WALK_BASE_SPEED = 1.15; // m/s quand « Walk » joue à timeScale 1 et à l'échelle 1 (pieds sans glisse)
+const FADE = 0.3; // durée du fondu idle ↔ walk (s)
+
 export class Actor extends Group {
+  /** Accélère l'animation ET le déplacement ensemble (2 ≈ 2,3 m/s à l'échelle 1) */
+  walkTimeScale = 2;
+
+  private mixer?: AnimationMixer;
+  private idle?: AnimationAction;
+  private walk?: AnimationAction;
+  private walking = false;
+
   async load(url: string): Promise<void> {
     const gltf = await new GLTFLoader().loadAsync(url);
     const model = gltf.scene;
 
+    // Composant détruit pendant le chargement : on libère et on s'arrête
     if (!this.parent) {
       disposeObject(model);
       return;
     }
-
-    // Diagnostic : un mesh par ligne (nom, sommets, taille, texture)
-    model.traverse((o) => {
-      if (!(o as Mesh).isMesh) return;
-      const mesh = o as Mesh;
-      const size = new Box3().setFromObject(mesh).getSize(new Vector3());
-      const mat = mesh.material as MeshStandardMaterial;
-      console.log(
-        `[glb] "${mesh.name}"`,
-        'sommets:',
-        mesh.geometry.attributes['position'].count,
-        'taille:',
-        size.x.toFixed(2),
-        size.y.toFixed(2),
-        size.z.toFixed(2),
-        'map:',
-        !!mat.map,
-      );
-    });
-
-    const box = new Box3().setFromObject(model);
-    const size = box.getSize(new Vector3());
-    const center = box.getCenter(new Vector3());
-    model.position.sub(center);
-    model.scale.setScalar(2 / Math.max(size.x, size.y, size.z));
-
     this.add(model);
+
+    const idleClip = AnimationClip.findByName(gltf.animations, 'Idle');
+    const walkClip = AnimationClip.findByName(gltf.animations, 'Walk');
+    if (!idleClip || !walkClip) {
+      console.warn(
+        '[Actor] clips Idle/Walk introuvables :',
+        gltf.animations.map((a) => a.name),
+      );
+      return;
+    }
+
+    this.mixer = new AnimationMixer(model);
+    this.idle = this.mixer.clipAction(idleClip);
+    this.walk = this.mixer.clipAction(walkClip);
+    this.walk.timeScale = this.walkTimeScale;
+    this.idle.play();
+  }
+
+  setWalking(on: boolean): void {
+    if (!this.idle || !this.walk || on === this.walking) return;
+    this.walking = on;
+    const [from, to] = on ? [this.idle, this.walk] : [this.walk, this.idle];
+    to.reset().play();
+    from.crossFadeTo(to, FADE, false);
+  }
+
+  /**
+   * Vitesse de déplacement actuelle (m/s), proportionnelle au poids du clip Walk pendant le fondu
+   * et à la taille du personnage (sinon les pieds glissent quand on l'agrandit).
+   */
+  get walkSpeed(): number {
+    const walk = this.walk;
+    if (!walk || !walk.isRunning()) return 0;
+    return WALK_BASE_SPEED * walk.timeScale * walk.getEffectiveWeight() * this.scale.y;
+  }
+
+  update(dt: number): void {
+    this.mixer?.update(dt);
   }
 }

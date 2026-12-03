@@ -1,4 +1,20 @@
-<div class="h-[calc(100vh-4rem)] w-full overflow-hidden bg-slate-800">
-  <canvas #canvas class="block h-full w-full" aria-label="Scène Three.js interactive"></canvas>
-</div>
+<div class="relative h-[calc(100vh-4rem)] w-full">
+  <canvas #canvas class="block h-full w-full"></canvas>
 
+  <div class="absolute left-4 top-4 flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-slate-200 backdrop-blur-md">
+    <button
+      type="button"
+      tabindex="-1"
+      (click)="toggleCamera()"
+      class="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 font-semibold text-amber-200 hover:bg-amber-500/20"
+    >
+      {{ mode() === 'follow' ? 'Caméra : suit Antoine' : 'Caméra : libre' }}
+    </button>
+    <span class="hidden text-slate-400 sm:inline">
+      {{ mode() === 'follow'
+      ? 'Z : marcher · S : demi-tour · Q/D : tourner · glisser : regarder autour'
+      : 'ZQSD : voler · Espace / Maj : monter / descendre · glisser : regarder' }}
+      · C : changer
+    </span>
+  </div>
+</div>
