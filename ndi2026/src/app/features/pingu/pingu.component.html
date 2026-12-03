@@ -1,0 +1,233 @@
+<!-- Annonces pour les lecteurs d'écran : tout ce que dit Pingu est aussi lu -->
+<div class="sr-only" aria-live="polite" aria-atomic="true">{{ message()?.text }}</div>
+
+@if (!settings().minimized) {
+  <div
+    class="pointer-events-none fixed left-0 top-0 z-[90]"
+    [style.width.px]="72"
+    [style.height.px]="84"
+    [style.transform]="transform()"
+    [style.transition]="transition()"
+  >
+    <!-- ================= BULLE ================= -->
+    @if (message() || chatOpen()) {
+      <div
+        class="pointer-events-auto absolute w-72 max-w-[calc(100vw-16px)] border-2 bg-white p-3 font-mono text-sm leading-snug text-abyss shadow-[4px_4px_0_0_rgba(3,4,95,0.35)]"
+        [class]="
+          (bubbleBelow() ? 'top-full mt-3 ' : 'bottom-full mb-3 ') +
+          (bubbleAlignRight() ? 'right-0 ' : 'left-0 ') +
+          (isMad() ? 'border-stamp' : 'border-abyss')
+        "
+      >
+        @if (message(); as m) {
+          <p [class.font-bold]="isMad()" [class.text-stamp]="isMad()">{{ m.text }}</p>
+        }
+        @if (chatOpen()) {
+          <form (submit)="send($event)" class="flex gap-2" [class.mt-3]="!!message()">
+            <label for="pingu-chat" class="sr-only">Écrire à Pingu</label>
+            <input
+              #chatField
+              id="pingu-chat"
+              type="text"
+              autocomplete="off"
+              maxlength="200"
+              placeholder="Parle à Pingu…"
+              class="min-w-0 flex-1 border border-abyss/30 bg-mist/40 px-2 py-1.5 text-sm text-abyss placeholder:text-abyss/40 focus:border-abyss focus:outline-none"
+            />
+            <button type="submit" class="bg-abyss px-3 text-xs font-semibold uppercase text-mist hover:bg-ocean">OK</button>
+          </form>
+          <p class="mt-2 text-[11px] text-abyss/55">Essaie « aide », « 2035 », « qui est Nosman ? » · Échap pour fermer</p>
+        }
+      </div>
+    }
+
+    <!-- ================= PINGU ================= -->
+    <button
+      #pinguBtn
+      type="button"
+      class="pointer-events-auto relative block h-full w-full cursor-grab touch-none select-none rounded-sm focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-lagoon active:cursor-grabbing"
+      [attr.aria-label]="
+        stolen().length
+          ? 'Pingu a volé ' + stolen().length + ' bouton(s). Activer pour les récupérer.'
+          : 'Pingu, la mascotte. Entrée pour lui parler, flèches pour le déplacer.'
+      "
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp()"
+      (pointercancel)="onPointerUp()"
+      (click)="onActivate()"
+      (keydown)="onPinguKeydown($event)"
+    >
+      <span class="block h-full w-full" [class.pingu-bob]="walking() && !isMad()" [class.pingu-shake]="isMad()">
+        <svg viewBox="0 0 80 92" class="h-full w-full overflow-visible" aria-hidden="true">
+          <!-- Pieds -->
+          <ellipse cx="28" cy="87" rx="10" ry="4.5" fill="#F2A541" />
+          <ellipse cx="52" cy="87" rx="10" ry="4.5" fill="#F2A541" />
+
+          <!-- Ailerons -->
+          <g [class.pingu-flap-l]="talking()">
+            <path d="M18 44 C7 53 6 67 12 74 C16 66 19 56 21 48 Z" fill="#141633" [attr.stroke]="isMad() ? '#D62839' : '#CEF1F9'" stroke-width="2" />
+          </g>
+          <g [class.pingu-flap-r]="talking()">
+            <path d="M62 44 C73 53 74 67 68 74 C64 66 61 56 59 48 Z" fill="#141633" [attr.stroke]="isMad() ? '#D62839' : '#CEF1F9'" stroke-width="2" />
+          </g>
+
+          <!-- Corps -->
+          <path
+            d="M40 4 C60 4 66 24 66 44 C66 70 58 86 40 86 C22 86 14 70 14 44 C14 24 20 4 40 4 Z"
+            fill="#141633"
+            [attr.stroke]="isMad() ? '#D62839' : '#CEF1F9'"
+            stroke-width="2"
+          />
+
+          <!-- Chemise bleue d'Antoine -->
+          <path d="M40 40 C54 40 58 56 58 66 C58 78 50 84 40 84 C30 84 22 78 22 66 C22 56 26 40 40 40 Z" fill="#0078B8" />
+          <path d="M34 41 L40 50 L46 41 Z" fill="#FFFFFF" />
+          <path d="M29 41 L40 50 L35 55 Z" fill="#CEF1F9" />
+          <path d="M51 41 L40 50 L45 55 Z" fill="#CEF1F9" />
+          <circle cx="40" cy="61" r="1.6" fill="#CEF1F9" />
+          <circle cx="40" cy="69" r="1.6" fill="#CEF1F9" />
+          <circle cx="40" cy="77" r="1.6" fill="#CEF1F9" />
+
+          <!-- Visage -->
+          <ellipse cx="40" cy="27" rx="17" ry="13" fill="#FFFFFF" />
+          <circle [attr.cx]="33 + facing() * 1.5" cy="26" r="3" [attr.fill]="isMad() ? '#D62839' : '#03045F'" />
+          <circle [attr.cx]="47 + facing() * 1.5" cy="26" r="3" [attr.fill]="isMad() ? '#D62839' : '#03045F'" />
+
+          <!-- Lunettes d'Antoine : demi-cerclées, rectangulaires -->
+          <rect x="26" y="22" width="12.5" height="8.5" rx="2" fill="#FFFFFF" fill-opacity="0.25" stroke="#9AA6B2" stroke-width="0.9" />
+          <rect x="41.5" y="22" width="12.5" height="8.5" rx="2" fill="#FFFFFF" fill-opacity="0.25" stroke="#9AA6B2" stroke-width="0.9" />
+          <path d="M26 22.6 H38.5 M41.5 22.6 H54" stroke="#1F1F2A" stroke-width="2.6" stroke-linecap="round" />
+          <path d="M38.5 23.5 Q40 22 41.5 23.5" fill="none" stroke="#1F1F2A" stroke-width="1.4" />
+          <path d="M26 23 L22.5 21.5 M54 23 L57.5 21.5" stroke="#1F1F2A" stroke-width="1.4" stroke-linecap="round" />
+
+          <!-- Bec + sourire en coin -->
+          <path d="M35 34 L45 34 L40 40.5 Z" fill="#F2A541" />
+          <path d="M44.5 38.5 Q47 39.6 49 36.8" fill="none" stroke="#03045F" stroke-width="1.3" stroke-linecap="round" />
+
+          <!-- Cheveux bruns, mèche qui tombe sur le front -->
+          <path
+            d="M23 19 C24 13 31 10 40 10 C50 10 56 13 57 19 C54 17.5 51 17 48 18.5 C46 16.5 43 16.5 41 18 C38 15.5 33 15 30 17.5 C29 19.5 27 21 24.5 21.5 Z"
+            fill="#5A3A26"
+          />
+          <path d="M30 17.5 C29 20 27.5 22.5 25.5 23.5" fill="none" stroke="#5A3A26" stroke-width="2.2" stroke-linecap="round" />
+
+          <!-- Sourcils de colère -->
+          @if (isMad()) {
+            <path d="M25 18.5 L37 21.5" stroke="#D62839" stroke-width="3" stroke-linecap="round" />
+            <path d="M55 18.5 L43 21.5" stroke="#D62839" stroke-width="3" stroke-linecap="round" />
+          }
+
+          <!-- Chapeau (trilby), légèrement penché -->
+          <g transform="translate(0 -5) rotate(-6 40 12)">
+            <path
+              d="M27 13 L28.5 -1 Q34 -8.5 40 -4.5 Q46 -8.5 51.5 -1 L53 13 Z"
+              fill="#2B2024"
+              [attr.stroke]="isMad() ? '#D62839' : '#CEF1F9'"
+              stroke-width="1.5"
+              stroke-linejoin="round"
+            />
+            <path d="M27.6 7.5 L52.4 7.5 L52.9 12 L27.1 12 Z" fill="#141019" />
+            <ellipse cx="40" cy="13" rx="23" ry="4.2" fill="#2B2024" [attr.stroke]="isMad() ? '#D62839' : '#CEF1F9'" stroke-width="1.5" />
+          </g>
+        </svg>
+      </span>
+
+      @if (stolen().length) {
+        <span
+          class="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center border-2 border-white bg-stamp px-1 font-mono text-xs font-bold text-white"
+          aria-hidden="true"
+        >
+          {{ stolen().length }}
+        </span>
+      }
+    </button>
+  </div>
+}
+
+<!-- ================= RÉGLAGES ================= -->
+<div class="fixed bottom-3 right-3 z-[95] flex flex-col items-end gap-2 font-mono">
+  @if (panelOpen()) {
+    <div
+      id="pingu-panel"
+      role="group"
+      aria-labelledby="pingu-panel-title"
+      class="w-72 border-2 border-abyss bg-white p-4 text-abyss shadow-[4px_4px_0_0_rgba(3,4,95,0.35)]"
+    >
+      <p id="pingu-panel-title" class="text-xs font-semibold uppercase tracking-wider text-ocean">Réglages de Pingu</p>
+
+      <label for="pingu-level" class="mt-4 flex items-baseline justify-between text-sm">
+        <span>Niveau d’intrusion</span>
+        <strong [class.text-stamp]="settings().level === 3">{{ levels[settings().level].label }}</strong>
+      </label>
+      <input
+        id="pingu-level"
+        type="range"
+        min="0"
+        max="3"
+        step="1"
+        [value]="settings().level"
+        [attr.aria-valuetext]="levels[settings().level].label"
+        (input)="setLevel($any($event.target).value)"
+        class="mt-2 w-full accent-stamp"
+      />
+      <div class="mt-1 flex justify-between text-[10px] uppercase tracking-wider text-abyss/50">
+        <span>Discrète</span><span>Bavarde</span><span>Clippy</span>
+      </div>
+      <p class="mt-2 min-h-8 text-xs text-abyss/70">{{ levels[settings().level].hint }}</p>
+
+      <label class="mt-4 flex cursor-pointer items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          [checked]="settings().muted"
+          (change)="setMuted($any($event.target).checked)"
+          class="h-4 w-4 accent-stamp"
+        />
+        Faire taire Pingu
+      </label>
+
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          (click)="toggleMinimized()"
+          class="border-2 border-abyss px-3 py-1.5 text-xs font-semibold uppercase tracking-wider hover:bg-abyss hover:text-mist"
+        >
+          {{ settings().minimized ? 'Rappeler Pingu' : 'Réduire Pingu' }}
+        </button>
+        @if (stolen().length) {
+          <button
+            type="button"
+            (click)="returnAll()"
+            class="border-2 border-stamp bg-stamp px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-white hover:text-stamp"
+          >
+            Rendre les boutons ({{ stolen().length }})
+          </button>
+        }
+      </div>
+
+      <p class="mt-4 border-t border-dashed border-abyss/20 pt-3 text-[10px] leading-relaxed text-abyss/55">
+        Alt+P : parler à Pingu · Flèches : déplacer Pingu (Maj = plus vite) · Échap : fermer. Vos réglages sont mémorisés.
+      </p>
+    </div>
+  }
+
+  <button
+    type="button"
+    (click)="panelOpen.set(!panelOpen())"
+    [attr.aria-expanded]="panelOpen()"
+    aria-controls="pingu-panel"
+    class="flex items-center gap-2 border-2 border-abyss bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-abyss hover:bg-mist"
+  >
+    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" />
+    </svg>
+    Pingu
+    @if (settings().muted) {
+      <span class="text-stamp">· muet</span>
+    }
+    @if (settings().minimized) {
+      <span class="text-abyss/50">· réduit</span>
+    }
+  </button>
+</div>
