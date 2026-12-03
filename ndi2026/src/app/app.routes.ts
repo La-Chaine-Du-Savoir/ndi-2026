@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
-
   {
     path: 'landing',
     loadComponent: () =>
@@ -11,5 +10,9 @@ export const routes: Routes = [
     path: 'viewer',
     loadComponent: () =>
       import('./features/viewer/viewer.component').then((module) => module.ViewerComponent),
+  },
+  {
+    path: 'tcg',
+    loadComponent: () => import('./features/tcg/tcg.component').then((m) => m.TcgComponent),
   },
 ];

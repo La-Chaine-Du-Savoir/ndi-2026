@@ -1,0 +1,216 @@
+.tcg-card-shell {
+  position: relative;
+}
+
+/* Couche de brillance métallique interactive (suit le curseur via --mx / --my) */
+.tcg-metallic-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--sheen-opacity, 0);
+  transition: opacity 220ms ease;
+  mix-blend-mode: screen;
+}
+
+.tcg-metallic-rare {
+  background-image:
+    radial-gradient(
+      circle 170px at var(--mx, 50%) var(--my, 50%),
+      rgba(224, 242, 254, 0.55),
+      rgba(56, 189, 248, 0.25) 45%,
+      transparent 75%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 15%,
+      rgba(125, 211, 252, 0.22) 34%,
+      rgba(255, 255, 255, 0.65) 48%,
+      rgba(56, 189, 248, 0.35) 58%,
+      transparent 78%
+    );
+  background-size:
+    100% 100%,
+    220% 220%;
+  background-position:
+    center,
+    var(--mx, 50%) var(--my, 50%);
+}
+
+.tcg-metallic-purple {
+  background-image:
+    radial-gradient(
+      circle 170px at var(--mx, 50%) var(--my, 50%),
+      rgba(243, 232, 255, 0.58),
+      rgba(168, 85, 247, 0.28) 45%,
+      transparent 75%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 15%,
+      rgba(192, 132, 252, 0.26) 34%,
+      rgba(250, 245, 255, 0.65) 48%,
+      rgba(168, 85, 247, 0.38) 58%,
+      transparent 78%
+    );
+  background-size:
+    100% 100%,
+    220% 220%;
+  background-position:
+    center,
+    var(--mx, 50%) var(--my, 50%);
+}
+
+.tcg-metallic-gold {
+  background-image:
+    radial-gradient(
+      circle 170px at var(--mx, 50%) var(--my, 50%),
+      rgba(254, 249, 195, 0.62),
+      rgba(245, 158, 11, 0.32) 45%,
+      transparent 75%
+    ),
+    linear-gradient(
+      115deg,
+      transparent 15%,
+      rgba(252, 211, 77, 0.28) 34%,
+      rgba(254, 252, 232, 0.7) 48%,
+      rgba(245, 158, 11, 0.42) 58%,
+      transparent 78%
+    );
+  background-size:
+    100% 100%,
+    220% 220%;
+  background-position:
+    center,
+    var(--mx, 50%) var(--my, 50%);
+}
+
+/* Émission d'étoiles pour les cartes Légendaires */
+.tcg-star-layer {
+  position: absolute;
+  inset: -10px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.tcg-star {
+  position: absolute;
+  font-size: 0.95rem;
+  line-height: 1;
+  color: #fde68a;
+  text-shadow:
+    0 0 8px rgba(251, 191, 36, 0.95),
+    0 0 14px rgba(245, 158, 11, 0.85);
+  opacity: 0;
+  animation: tcg-star-emit 2.4s ease-out infinite;
+}
+
+.tcg-star-1 {
+  top: 8%;
+  left: 6%;
+  --sx: -10px;
+  --sy: -20px;
+  animation-delay: 0s;
+}
+
+.tcg-star-2 {
+  top: 4%;
+  right: 12%;
+  --sx: 12px;
+  --sy: -22px;
+  animation-delay: 0.45s;
+}
+
+.tcg-star-3 {
+  top: 32%;
+  right: -2%;
+  --sx: 18px;
+  --sy: -14px;
+  animation-delay: 0.9s;
+}
+
+.tcg-star-4 {
+  bottom: 24%;
+  right: 2%;
+  --sx: 16px;
+  --sy: -16px;
+  animation-delay: 1.35s;
+}
+
+.tcg-star-5 {
+  bottom: 4%;
+  right: 22%;
+  --sx: 8px;
+  --sy: -20px;
+  animation-delay: 1.8s;
+}
+
+.tcg-star-6 {
+  bottom: 6%;
+  left: 14%;
+  --sx: -12px;
+  --sy: -18px;
+  animation-delay: 0.65s;
+}
+
+.tcg-star-7 {
+  top: 46%;
+  left: -2%;
+  --sx: -18px;
+  --sy: -14px;
+  animation-delay: 1.15s;
+}
+
+.tcg-star-8 {
+  top: 20%;
+  left: 48%;
+  --sx: 4px;
+  --sy: -24px;
+  animation-delay: 1.6s;
+}
+
+@keyframes tcg-star-emit {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sx, 0px) * 0.35), calc(var(--sy, -18px) * 0.35), 0) scale(1.1)
+      rotate(30deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sx, 0px), var(--sy, -18px), 0) scale(0.6) rotate(90deg);
+  }
+}
+
+/* Badge "Nouveau" style étiquette promo en bas à droite avec zoom / dézoom */
+.tcg-promo-badge {
+  background: linear-gradient(135deg, #e11d48 0%, #f59e0b 100%);
+  box-shadow:
+    0 8px 20px -4px rgba(225, 29, 72, 0.7),
+    0 0 14px rgba(251, 191, 36, 0.45);
+  animation: tcg-promo-zoom 1.4s ease-in-out infinite;
+}
+
+@keyframes tcg-promo-zoom {
+  0%,
+  100% {
+    transform: rotate(-6deg) scale(1);
+  }
+  50% {
+    transform: rotate(-3deg) scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcg-star,
+  .tcg-promo-badge {
+    animation: none;
+  }
+
+  .tcg-star {
+    opacity: 0.85;
+  }
+}
