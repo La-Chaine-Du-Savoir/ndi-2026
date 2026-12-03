@@ -28,6 +28,7 @@ export function createMainScene(scene: Scene): { actor: Actor; museum: Museum } 
 
   const museum = new Museum(); // ajoute aussi deux lumières par salle
   scene.add(museum);
+  void museum.loadPedestals('assets/models/Piedestal.glb'); // remplace les socles de secours
 
   const actor = new Actor();
   actor.position.copy(museum.start); // entrée de la première salle, pieds au sol

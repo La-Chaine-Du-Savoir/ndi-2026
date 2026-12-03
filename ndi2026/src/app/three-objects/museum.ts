@@ -1,18 +1,33 @@
 import {
-  Box3, BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, Mesh,
-  MeshStandardMaterial, PlaneGeometry, PointLight, SRGBColorSpace, Sprite, SpriteMaterial, Vector3,
+  Box3,
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  PointLight,
+  RingGeometry,
+  SRGBColorSpace,
+  Sprite,
+  SpriteMaterial,
+  Vector3,
 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MUSEUM_EXHIBITS, MUSEUM_WINGS, MuseumExhibit, MuseumWing } from '../data/museum.data';
+import { disposeObject } from '../utils/dispose';
 
 export type WingId = Exclude<MuseumWing, 'all'>;
 
 /** Un emplacement d'œuvre : un piédestal et un point d'accroche pour l'objet 3D */
 export interface MuseumSlot {
   exhibit: MuseumExhibit;
-  index: number;    // rang chronologique global (0 = 2005)
+  index: number; // rang chronologique global (0 = 2005)
   zoneId: WingId;
-  base: Vector3;    // position au sol du piédestal
-  mount: Group;     // groupe vide au sommet du piédestal : slot.mount.add(objet3D)
+  base: Vector3; // position au sol du piédestal
+  mount: Group; // groupe vide au sommet du piédestal : slot.mount.add(objet3D)
 }
 
 export interface MuseumZone {
@@ -26,50 +41,69 @@ export interface MuseumZone {
   slots: MuseumSlot[];
 }
 
-interface WallRect { minX: number; maxX: number; minZ: number; maxZ: number }
-interface Solid { x: number; z: number; r: number }
+interface WallRect {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+interface Solid {
+  x: number;
+  z: number;
+  r: number;
+}
 
-const WALL_H = 9;                // hauteur des murs = hauteur du plafond
+/** Socle de secours (cylindres), remplacé par Piedestal.glb une fois chargé */
+interface Pedestal {
+  slot: MuseumSlot;
+  parts: Mesh[];
+  solid: Solid;
+  accent: MeshStandardMaterial; // matériau coloré de l'aile
+}
+
+const WALL_H = 9; // hauteur des murs = hauteur du plafond
 const WALL_T = 0.5;
-const DEPTH = 30;                // profondeur de la galerie (axe Z)
+const DEPTH = 30; // profondeur de la galerie (axe Z)
 const HALF_D = DEPTH / 2;
-const DOOR_WIDTH = 8;            // portes entre les salles, centrées sur z = 0
-const SLOT_SPACING = 4;          // écart en X entre deux piédestaux consécutifs
-const ROOM_PADDING = 5;          // marge au début et à la fin de chaque salle
-const SLOT_Z = 7;                // les piédestaux alternent à z = -7 / +7
-const PEDESTAL_R = 1;
-const PEDESTAL_H = 1.2;
+const DOOR_WIDTH = 8; // portes entre les salles, centrées sur z = 0
+const SLOT_SPACING = 4; // écart en X entre deux piédestaux consécutifs
+const ROOM_PADDING = 5; // marge au début et à la fin de chaque salle
+const SLOT_Z = 7; // les piédestaux alternent à z = -7 / +7
+const PEDESTAL_R = 1; // rayon du socle de secours
+const PEDESTAL_H = 1.2; // hauteur des piédestaux (le .glb est ramené à cette hauteur)
 
-const WALL_COLOR = 0x2b5cb0;     // bleu des murs
-const CEILING_COLOR = 0x1b2f5c;  // bleu nuit du plafond
+const WALL_COLOR = 0x2b5cb0; // bleu des murs
+const CEILING_COLOR = 0x1b2f5c; // bleu nuit du plafond
 
 const WING_COLORS: Record<WingId, number> = {
   reliques: 0xf59e0b, // ambre
-  tech: 0x38bdf8,     // bleu clair
+  tech: 0x38bdf8, // bleu clair
   ecologie: 0x34d399, // vert
-  spatial: 0xd946ef,  // fuchsia
+  spatial: 0xd946ef, // fuchsia
 };
 
 export class Museum extends Group {
   readonly zones: MuseumZone[] = [];
-  readonly slots: MuseumSlot[] = [];   // triés par ordre chronologique
+  readonly slots: MuseumSlot[] = []; // triés par ordre chronologique
   readonly minX: number;
   readonly maxX: number;
-  readonly start: Vector3;             // point d'apparition d'Antoine
-  readonly bounds: Box3;               // volume intérieur du musée (sol → plafond)
+  readonly start: Vector3; // point d'apparition d'Antoine
+  readonly bounds: Box3; // volume intérieur du musée (sol → plafond)
 
   private readonly wallMaterial = new MeshStandardMaterial({ color: WALL_COLOR, roughness: 0.9 });
   private readonly stoneMaterial = new MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.8 });
   private readonly wallRects: WallRect[] = [];
   private readonly solids: Solid[] = [];
+  private readonly pedestals: Pedestal[] = [];
 
   constructor() {
     super();
 
     // Ailes dans l'ordre de leur première œuvre (donc chronologique)
     const firstIndex = (id: WingId) => MUSEUM_EXHIBITS.findIndex((e) => e.wing === id);
-    const wings = MUSEUM_WINGS
-      .filter((w): w is { id: WingId; label: string; icon: string } => w.id !== 'all')
+    const wings = MUSEUM_WINGS.filter(
+      (w): w is { id: WingId; label: string; icon: string } => w.id !== 'all',
+    )
       .filter((w) => firstIndex(w.id) >= 0)
       .sort((a, b) => firstIndex(a.id) - firstIndex(b.id));
 
@@ -101,6 +135,69 @@ export class Museum extends Group {
     this.slots.sort((a, b) => a.index - b.index);
   }
 
+  /**
+   * Charge Piedestal.glb et remplace les socles de secours par des clones du modèle.
+   * À appeler après avoir ajouté le musée à la scène.
+   */
+  async loadPedestals(url: string): Promise<void> {
+    const gltf = await new GLTFLoader().loadAsync(url).catch(() => null);
+    if (!gltf) {
+      console.warn(`[Museum] ${url} introuvable : socles de secours conservés`);
+      return;
+    }
+
+    // Musée détruit pendant le chargement : on libère et on s'arrête
+    if (!this.parent) {
+      disposeObject(gltf.scene);
+      return;
+    }
+
+    // Modèle centré en XZ, posé à y = 0, ramené à PEDESTAL_H de haut
+    const model = gltf.scene;
+    const box = new Box3().setFromObject(model);
+    const size = box.getSize(new Vector3());
+    const center = box.getCenter(new Vector3());
+    console.info(
+      '[Museum] taille native du piédestal :',
+      size.x.toFixed(2),
+      size.y.toFixed(2),
+      size.z.toFixed(2),
+    );
+
+    model.position.set(-center.x, -box.min.y, -center.z);
+    const template = new Group();
+    template.add(model);
+
+    const k = PEDESTAL_H / size.y;
+    template.scale.setScalar(k);
+    const radius = (Math.max(size.x, size.z) * k) / 2; // empreinte au sol, pour les collisions
+
+    for (const p of this.pedestals) {
+      const { x, z } = p.slot.base;
+
+      const instance = template.clone(true);
+      instance.position.set(x, 0, z);
+      instance.rotation.y = z < 0 ? 0 : Math.PI; // fait face au centre de la galerie
+      this.add(instance);
+
+      // Anneau lumineux au sol : garde la couleur de l'aile
+      const ring = new Mesh(new RingGeometry(radius + 0.15, radius + 0.45, 48), p.accent);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.02, z);
+      this.add(ring);
+
+      p.slot.mount.position.y = PEDESTAL_H + 0.02;
+      p.solid.r = radius;
+
+      for (const part of p.parts) {
+        this.remove(part);
+        part.geometry.dispose();
+      }
+    }
+    this.stoneMaterial.dispose();
+    this.pedestals.length = 0;
+  }
+
   zoneById(id: WingId): MuseumZone | undefined {
     return this.zones.find((z) => z.id === id);
   }
@@ -130,10 +227,15 @@ export class Museum extends Group {
 
   /** Collision simple : false si la position (avec un rayon) touche un mur, un piédestal ou sort du musée */
   isWalkable(x: number, z: number, radius = 0.8): boolean {
-    if (x < this.minX + radius || x > this.maxX - radius || Math.abs(z) > HALF_D - radius) return false;
-    if (this.wallRects.some(
-      (r) => x > r.minX - radius && x < r.maxX + radius && z > r.minZ - radius && z < r.maxZ + radius,
-    )) return false;
+    if (x < this.minX + radius || x > this.maxX - radius || Math.abs(z) > HALF_D - radius)
+      return false;
+    if (
+      this.wallRects.some(
+        (r) =>
+          x > r.minX - radius && x < r.maxX + radius && z > r.minZ - radius && z < r.maxZ + radius,
+      )
+    )
+      return false;
     return !this.solids.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + radius);
   }
 
@@ -160,9 +262,9 @@ export class Museum extends Group {
   private buildOuterWalls(): void {
     const e = WALL_T / 2; // dépasse un peu pour fermer les coins
     this.addWall(this.minX - e, -HALF_D, this.maxX + e, -HALF_D); // côté -Z
-    this.addWall(this.minX - e, HALF_D, this.maxX + e, HALF_D);   // côté +Z
-    this.addWall(this.minX, -HALF_D - e, this.minX, HALF_D + e);  // bout de gauche
-    this.addWall(this.maxX, -HALF_D - e, this.maxX, HALF_D + e);  // bout de droite
+    this.addWall(this.minX - e, HALF_D, this.maxX + e, HALF_D); // côté +Z
+    this.addWall(this.minX, -HALF_D - e, this.minX, HALF_D + e); // bout de gauche
+    this.addWall(this.maxX, -HALF_D - e, this.maxX, HALF_D + e); // bout de droite
   }
 
   // Plafond d'un seul tenant. Une seule face (vers le bas) : visible de l'intérieur seulement.
@@ -208,7 +310,10 @@ export class Museum extends Group {
     // Sol teinté
     const floor = new Mesh(
       new PlaneGeometry(length, DEPTH),
-      new MeshStandardMaterial({ color: new Color(0x1e2433).lerp(new Color(color), 0.25), roughness: 1 }),
+      new MeshStandardMaterial({
+        color: new Color(0x1e2433).lerp(new Color(color), 0.25),
+        roughness: 1,
+      }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(cx, 0, 0);
@@ -228,13 +333,16 @@ export class Museum extends Group {
     this.add(title);
 
     // Piédestaux : un par œuvre, dans l'ordre chronologique, en zigzag
-    const capMaterial = new MeshStandardMaterial({
-      color, roughness: 0.4, emissive: color, emissiveIntensity: 0.25,
+    const accent = new MeshStandardMaterial({
+      color,
+      roughness: 0.4,
+      emissive: color,
+      emissiveIntensity: 0.25,
     });
     exhibits.forEach((exhibit, i) => {
       const x = x0 + ROOM_PADDING + SLOT_SPACING * (i + 0.5);
       const z = (i % 2 === 0 ? -1 : 1) * SLOT_Z;
-      zone.slots.push(this.addPedestal(zone, exhibit, x, z, color, capMaterial));
+      zone.slots.push(this.addPedestal(zone, exhibit, x, z, color, accent));
     });
   }
 
@@ -244,13 +352,20 @@ export class Museum extends Group {
     x: number,
     z: number,
     color: number,
-    capMaterial: MeshStandardMaterial,
+    accent: MeshStandardMaterial,
   ): MuseumSlot {
-    const body = new Mesh(new CylinderGeometry(PEDESTAL_R, PEDESTAL_R * 1.1, PEDESTAL_H, 32), this.stoneMaterial);
+    // Socle de secours, remplacé par Piedestal.glb dans loadPedestals()
+    const body = new Mesh(
+      new CylinderGeometry(PEDESTAL_R, PEDESTAL_R * 1.1, PEDESTAL_H, 32),
+      this.stoneMaterial,
+    );
     body.position.set(x, PEDESTAL_H / 2, z);
     this.add(body);
 
-    const cap = new Mesh(new CylinderGeometry(PEDESTAL_R * 1.15, PEDESTAL_R * 1.15, 0.1, 32), capMaterial);
+    const cap = new Mesh(
+      new CylinderGeometry(PEDESTAL_R * 1.15, PEDESTAL_R * 1.15, 0.1, 32),
+      accent,
+    );
     cap.position.set(x, PEDESTAL_H + 0.05, z);
     this.add(cap);
 
@@ -264,7 +379,8 @@ export class Museum extends Group {
     label.position.set(x, PEDESTAL_H + 1.8, z);
     this.add(label);
 
-    this.solids.push({ x, z, r: PEDESTAL_R * 1.15 });
+    const solid: Solid = { x, z, r: PEDESTAL_R * 1.15 };
+    this.solids.push(solid);
 
     const slot: MuseumSlot = {
       exhibit,
@@ -274,11 +390,17 @@ export class Museum extends Group {
       mount,
     };
     this.slots.push(slot);
+    this.pedestals.push({ slot, parts: [body, cap], solid, accent });
     return slot;
   }
 
   // Étiquette flottante, toujours face à la caméra
-  private createLabel(text: string, color: number, canvasWidth: number, worldWidth: number): Sprite {
+  private createLabel(
+    text: string,
+    color: number,
+    canvasWidth: number,
+    worldWidth: number,
+  ): Sprite {
     const height = 128;
     const canvas = document.createElement('canvas');
     canvas.width = canvasWidth;
@@ -292,7 +414,9 @@ export class Museum extends Group {
 
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    const sprite = new Sprite(new SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+    const sprite = new Sprite(
+      new SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
+    );
     sprite.scale.set(worldWidth, (worldWidth * height) / canvasWidth, 1);
     return sprite;
   }
