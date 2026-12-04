@@ -82,6 +82,13 @@ fn handle_connection(mut stream: TcpStream, state: &SharedState, curl_router: &C
     };
     let head_only = req.method == "HEAD";
 
+    // 0. Healthcheck probes (/health, /healthz) without polluting web/curl hit counters
+    if (req.method == "GET" || head_only) && (req.path == "/health" || req.path == "/healthz") {
+        let resp = Response::json(200, "OK", "{\"status\":\"ok\"}");
+        let _ = resp.write_to(&mut stream, head_only);
+        return;
+    }
+
     // 1. Shared JSON API for Angular frontend (and external tools)
     if req.path.starts_with("/api/") || req.path == "/api" {
         let resp = handle_api(&req, state);
