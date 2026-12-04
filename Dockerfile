@@ -6,12 +6,21 @@
 FROM node:24-alpine AS frontend
 WORKDIR /front
 
+# Dossier d'assets dans ndi2026/public/ à embarquer (ex: assets ou assets-slow)
+ARG ASSETS_DIR=assets
+ENV ASSETS_DIR=${ASSETS_DIR}
+
 COPY ndi2026/package.json ndi2026/package-lock.json ./
 RUN npm ci
 
 COPY ndi2026/ ./
 ENV NG_CLI_ANALYTICS=false
-RUN npm run build -- --configuration production \
+RUN ASSETS_DIR="${ASSETS_DIR#/}" \
+ && ASSETS_DIR="${ASSETS_DIR%/}" \
+ && ASSETS_DIR="${ASSETS_DIR:-assets}" \
+ && test -d "public/${ASSETS_DIR}" \
+ && find public -mindepth 1 -maxdepth 1 -type d \( -name 'assets' -o -name 'assets-*' \) ! -name "${ASSETS_DIR}" -exec rm -rf {} + \
+ && ASSETS_DIR="${ASSETS_DIR}" npm run build -- --configuration production \
  && rm -f dist/ndi2026/3rdpartylicenses.txt \
  && find dist/ndi2026/browser -type f -exec gzip -9 {} +
 
