@@ -1,0 +1,49 @@
+/* Le paquet garde son look "objet" dans les deux modes : un sachet nuit → océan */
+.booster-pack {
+  background: linear-gradient(160deg, #03045f 0%, #0a1a7a 50%, #0078b8 100%);
+  box-shadow:
+    0 24px 50px -16px rgba(3, 4, 95, 0.8),
+    6px 6px 0 0 rgba(0, 182, 218, 0.35);
+}
+
+.booster-foil-sheen {
+  background: linear-gradient(
+    120deg,
+    transparent 20%,
+    rgba(147, 225, 240, 0.12) 38%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(0, 182, 218, 0.16) 62%,
+    transparent 80%
+  );
+}
+
+.booster-crimp {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(206, 241, 249, 0.18) 0px,
+    rgba(206, 241, 249, 0.18) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+}
+
+@keyframes booster-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.booster-card-enter {
+  animation: booster-card-enter 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booster-card-enter {
+    animation: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, effect, signal } from '@angular/core';
 import { MUSEUM_EXHIBITS, MuseumWing } from '../data/museum.data';
 
 @Injectable({
@@ -9,6 +9,15 @@ export class MuseumService {
   readonly selectedWing = signal<MuseumWing>('all');
   readonly warningModalOpen = signal<boolean>(false);
   private readonly hasAcceptedWarning = signal<boolean>(false);
+
+  constructor() {
+    // Pose data-lore sur <html> : active la variante Tailwind `lore:` dans toute l'appli
+    effect(() => {
+      if (typeof document !== 'undefined') {
+        document.documentElement.toggleAttribute('data-lore', this.loreMode());
+      }
+    });
+  }
 
   readonly filteredExhibits = computed(() => {
     const wing = this.selectedWing();
