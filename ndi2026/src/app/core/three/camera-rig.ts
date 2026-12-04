@@ -7,6 +7,7 @@ type Walkable = (x: number, z: number) => boolean;
 export interface Walker extends Object3D {
   readonly walkSpeed: number;
   setWalking(on: boolean): void;
+  setAirborne(on: boolean): void;
   update(dt: number): void;
 }
 
@@ -18,6 +19,10 @@ const FOLLOW_DISTANCE = 3.5; // distance caméra → Antoine
 const FOLLOW_PITCH = 0.3; // inclinaison de départ (rad) ≈ 17°
 const LOOK_HEIGHT = 1.2; // pivot de la caméra à l'échelle 1 (multiplié par la taille d'Antoine)
 const CAMERA_MARGIN = 0.5; // la caméra reste à cette distance des murs, du sol et du plafond
+
+const GRAVITY = 24; // m/s²
+const JUMP_VELOCITY = 7.5; // m/s : hauteur du saut = v² / (2g) ≈ 1,2
+const JUMP_CAMERA_FOLLOW = 0.5; // part de la hauteur du saut que la caméra suit (0 = fixe, 1 = totalement)
 
 const HANDLED = new Set([
   'KeyW',
@@ -49,6 +54,9 @@ export class CameraRig {
 
   // Demi-tour en cours : angle restant à parcourir (rad)
   private uTurnLeft = 0;
+
+  // Saut : vitesse verticale d'Antoine (m/s)
+  private velocityY = 0;
 
   private dragging = false;
   private readonly desired = new Vector3();
@@ -89,6 +97,12 @@ export class CameraRig {
     this.uTurnLeft = Math.PI;
   }
 
+  /** Lance un saut (sans effet en l'air ou en freecam) */
+  jump(): void {
+    if (this.mode !== 'follow' || this.target.position.y > 0 || this.velocityY > 0) return;
+    this.velocityY = JUMP_VELOCITY;
+  }
+
   setMode(mode: CameraMode): void {
     if (mode === this.mode) return;
     this.mode = mode;
@@ -105,12 +119,14 @@ export class CameraRig {
     dt = Math.min(dt, 0.1);
     if (this.mode === 'follow') {
       this.moveTarget(dt);
+      this.applyVertical(dt);
       this.updateFollow(dt);
     } else {
       this.target.setWalking(false);
+      this.applyVertical(dt); // un saut en cours se termine même si on passe en freecam
       this.updateFree(dt);
     }
-    this.target.update(dt); // fait avancer l'animation (idle / walk)
+    this.target.update(dt); // fait avancer l'animation (idle / walk / jump)
   }
 
   dispose(): void {
@@ -122,7 +138,7 @@ export class CameraRig {
     this.dom.removeEventListener('pointerup', this.onPointerUp);
   }
 
-  // --- Mode suivi : Z marche, Q/D tournent, S demi-tour, la caméra se replace derrière Antoine ---
+  // --- Mode suivi : Z marche, Q/D tournent, S demi-tour, Espace saute ---
 
   /** Hauteur du pivot de la caméra, proportionnelle à la taille d'Antoine */
   private get pivotHeight(): number {
@@ -165,6 +181,20 @@ export class CameraRig {
     if (this.walkable(p.x, p.z + dz)) p.z += dz;
   }
 
+  // Gravité et atterrissage (le sol est à y = 0)
+  private applyVertical(dt: number): void {
+    const p = this.target.position;
+    if (p.y > 0 || this.velocityY > 0) {
+      this.velocityY -= GRAVITY * dt;
+      p.y += this.velocityY * dt;
+      if (p.y <= 0) {
+        p.y = 0;
+        this.velocityY = 0;
+      }
+    }
+    this.target.setAirborne(p.y > 0);
+  }
+
   private followPosition(out: Vector3): Vector3 {
     const p = this.target.position;
     const dirX = Math.sin(this.followYaw);
@@ -180,7 +210,12 @@ export class CameraRig {
       }
     }
     const height = Math.sin(this.followPitch) * FOLLOW_DISTANCE; // reste haute même si on se rapproche
-    return out.set(p.x + dirX * dist, p.y + this.pivotHeight + height, p.z + dirZ * dist);
+    // La caméra ne suit qu'une partie du saut ; le regard, lui, suit Antoine en entier
+    return out.set(
+      p.x + dirX * dist,
+      p.y * JUMP_CAMERA_FOLLOW + this.pivotHeight + height,
+      p.z + dirZ * dist,
+    );
   }
 
   private updateFollow(dt: number): void {
@@ -245,6 +280,10 @@ export class CameraRig {
     // S / ↓ : demi-tour (une seule fois par appui, uniquement en mode suivi)
     if ((e.code === 'KeyS' || e.code === 'ArrowDown') && !e.repeat) {
       this.uTurn();
+    }
+    // Espace : saut (en freecam, la touche fait monter la caméra)
+    if (e.code === 'Space' && !e.repeat) {
+      this.jump();
     }
     if (HANDLED.has(e.code)) {
       this.keys.add(e.code);

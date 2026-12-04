@@ -27,7 +27,8 @@ export interface MuseumSlot {
   index: number; // rang chronologique global (0 = 2005)
   zoneId: WingId;
   base: Vector3; // position au sol du piédestal
-  mount: Group; // groupe vide au sommet du piédestal : slot.mount.add(objet3D)
+  mount: Group; // groupe au sommet du piédestal : slot.mount.add(objet3D)
+  label: Sprite; // étiquette icône + année
 }
 
 export interface MuseumZone {
@@ -39,6 +40,12 @@ export interface MuseumZone {
   minX: number;
   maxX: number;
   slots: MuseumSlot[];
+}
+
+/** Réglages d'affichage d'un objet 3D posé sur un piédestal */
+export interface ExhibitModelOptions {
+  size?: number; // plus grande dimension de l'objet (défaut : EXHIBIT_SIZE)
+  rotation?: [number, number, number]; // rotation en radians (x, y, z) pour orienter l'objet
 }
 
 interface WallRect {
@@ -71,6 +78,7 @@ const ROOM_PADDING = 5; // marge au début et à la fin de chaque salle
 const SLOT_Z = 7; // les piédestaux alternent à z = -7 / +7
 const PEDESTAL_R = 1; // rayon du socle de secours
 const PEDESTAL_H = 1.2; // hauteur des piédestaux (le .glb est ramené à cette hauteur)
+const EXHIBIT_SIZE = 1.2; // taille par défaut des objets posés sur les piédestaux
 
 const WALL_COLOR = 0x2b5cb0; // bleu des murs
 const CEILING_COLOR = 0x1b2f5c; // bleu nuit du plafond
@@ -196,6 +204,62 @@ export class Museum extends Group {
     }
     this.stoneMaterial.dispose();
     this.pedestals.length = 0;
+  }
+
+  /**
+   * Charge un objet 3D et le pose au sommet du piédestal d'une œuvre : centré, posé dessus,
+   * ramené à la taille demandée. L'étiquette d'année remonte au-dessus de l'objet.
+   */
+  async loadExhibitModel(
+    exhibitId: string,
+    url: string,
+    options: ExhibitModelOptions = {},
+  ): Promise<void> {
+    const slot = this.slotById(exhibitId);
+    if (!slot) {
+      console.warn(
+        `[Museum] aucune œuvre « ${exhibitId} » pour ${url}. Identifiants valides :`,
+        this.slots.map((s) => s.exhibit.id),
+      );
+      return;
+    }
+
+    const gltf = await new GLTFLoader().loadAsync(url).catch(() => null);
+    if (!gltf) {
+      console.warn(`[Museum] ${url} introuvable`);
+      return;
+    }
+
+    // Musée détruit pendant le chargement : on libère et on s'arrête
+    if (!this.parent) {
+      disposeObject(gltf.scene);
+      return;
+    }
+
+    // On oriente d'abord, puis on mesure : le centrage et la pose tiennent compte de la rotation
+    const model = gltf.scene;
+    model.rotation.set(...(options.rotation ?? [0, 0, 0]));
+    const box = new Box3().setFromObject(model);
+    const size = box.getSize(new Vector3());
+    const center = box.getCenter(new Vector3());
+    console.info(
+      `[Museum] ${url} : taille native`,
+      size.x.toFixed(2),
+      size.y.toFixed(2),
+      size.z.toFixed(2),
+    );
+
+    model.position.set(-center.x, -box.min.y, -center.z); // centré en XZ, base posée sur le piédestal
+
+    const holder = new Group();
+    holder.add(model);
+    const k = (options.size ?? EXHIBIT_SIZE) / Math.max(size.x, size.y, size.z);
+    holder.scale.setScalar(k);
+    slot.mount.add(holder);
+
+    // L'étiquette passe au-dessus de l'objet s'il est plus haut qu'elle
+    const top = PEDESTAL_H + 0.1 + size.y * k;
+    slot.label.position.y = Math.max(slot.label.position.y, top + 0.8);
   }
 
   zoneById(id: WingId): MuseumZone | undefined {
@@ -388,6 +452,7 @@ export class Museum extends Group {
       zoneId: zone.id,
       base: new Vector3(x, 0, z),
       mount,
+      label,
     };
     this.slots.push(slot);
     this.pedestals.push({ slot, parts: [body, cap], solid, accent });
