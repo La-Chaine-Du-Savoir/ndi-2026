@@ -11,6 +11,7 @@ pub struct Request {
     pub path: String,
     pub query: HashMap<String, String>,
     pub headers: HashMap<String, String>,
+    #[allow(dead_code)]
     pub body: Vec<u8>,
 }
 
@@ -23,11 +24,13 @@ impl Request {
         self.query.get(key).map(|s| s.as_str())
     }
 
+    #[allow(dead_code)]
     pub fn body_str(&self) -> String {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 
     /// Parses `application/x-www-form-urlencoded` or simple flat JSON (`{"k":"v"}`) fields.
+    #[allow(dead_code)]
     pub fn form_fields(&self) -> HashMap<String, String> {
         let raw = self.body_str();
         let trimmed = raw.trim();
@@ -312,6 +315,7 @@ fn hex_val(b: u8) -> Option<u8> {
 }
 
 /// Minimal flat JSON object parser (`{"key": "value", "num": 1}`) to avoid external JSON crates.
+#[allow(dead_code)]
 fn parse_flat_json_object(input: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
     let inner = input.trim().trim_start_matches('{').trim_end_matches('}');
