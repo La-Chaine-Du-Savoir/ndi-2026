@@ -59,7 +59,7 @@
   <nav
     id="timeline"
     aria-label="Filtrer par aile"
-    class="sticky top-0 z-20 mb-16 border-y backdrop-blur-md transition-colors duration-500"
+    class="sticky top-[92px] z-20 mb-16 border-y backdrop-blur-md transition-colors duration-500"
     [class]="museumService.loreMode() ? 'border-abyss/10 bg-mist/85' : 'border-mist/10 bg-abyss/85'"
   >
     <div class="mx-auto flex max-w-5xl gap-6 overflow-x-auto px-5 sm:gap-8 sm:px-8">
@@ -96,7 +96,10 @@
       ></div>
 
       @for (exhibit of museumService.filteredExhibits(); track exhibit.id; let even = $even) {
-        <li class="relative pb-14 pl-10 last:pb-0 lg:grid lg:grid-cols-2 lg:gap-x-16 lg:pl-0">
+        <li
+          class="relative pb-14 pl-10 last:pb-0 lg:grid lg:grid-cols-2 lg:gap-x-16 lg:pl-0"
+          [attr.data-years]="exhibit.id"
+        >
           <!-- Repère en losange sur la ligne -->
           <span
             aria-hidden="true"
