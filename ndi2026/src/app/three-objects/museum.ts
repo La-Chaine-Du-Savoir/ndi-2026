@@ -6,6 +6,7 @@ import {
   CylinderGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   PointLight,
@@ -13,6 +14,8 @@ import {
   SRGBColorSpace,
   Sprite,
   SpriteMaterial,
+  Texture,
+  TextureLoader,
   Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -79,6 +82,18 @@ const SLOT_Z = 7; // les piédestaux alternent à z = -7 / +7
 const PEDESTAL_R = 1; // rayon du socle de secours
 const PEDESTAL_H = 1.2; // hauteur des piédestaux (le .glb est ramené à cette hauteur)
 const EXHIBIT_SIZE = 1.2; // taille par défaut des objets posés sur les piédestaux
+
+// Cadres suspendus au-dessus des piédestaux (Cadre.glb)
+const FRAME_WIDTH = 2.4; // largeur du cadre (m)
+const FRAME_CENTER_Y = 5.6; // hauteur du centre du cadre
+const FRAME_TILT = 0.12; // inclinaison vers le bas (rad) pour mieux voir depuis le sol
+const FRAME_BACK = 0; // recul vers le mur du fond (0 = juste au-dessus du piédestal)
+const FRAME_CABLES = true; // deux câbles qui montent au plafond
+/**
+ * Zone de l'écran dans Cadre.glb, mesurée sur le modèle (unités du .glb) :
+ * l'écran est un renfoncement sur la face -X, en retrait des bords de la coque.
+ */
+const SCREEN_INSET = { depth: 0.05, top: 0.088, bottom: 0.087, side: 0.058 };
 
 const WALL_COLOR = 0x2b5cb0; // bleu des murs
 const CEILING_COLOR = 0x1b2f5c; // bleu nuit du plafond
@@ -260,6 +275,94 @@ export class Museum extends Group {
     // L'étiquette passe au-dessus de l'objet s'il est plus haut qu'elle
     const top = PEDESTAL_H + 0.1 + size.y * k;
     slot.label.position.y = Math.max(slot.label.position.y, top + 0.8);
+  }
+
+  /**
+   * Suspend un cadre (Cadre.glb) au-dessus de chaque piédestal, avec son image.
+   * `imageUrl(n)` donne l'image du piédestal n (1 = première œuvre chronologique).
+   * Une image manquante laisse simplement l'écran éteint.
+   */
+  async loadFrames(modelUrl: string, imageUrl: (pedestalNumber: number) => string): Promise<void> {
+    const gltf = await new GLTFLoader().loadAsync(modelUrl).catch(() => null);
+    if (!gltf) {
+      console.warn(`[Museum] ${modelUrl} introuvable : pas de cadres`);
+      return;
+    }
+    if (!this.parent) {
+      disposeObject(gltf.scene);
+      return;
+    }
+
+    // Modèle centré sur l'origine
+    const model = gltf.scene;
+    const box = new Box3().setFromObject(model);
+    const size = box.getSize(new Vector3());
+    const center = box.getCenter(new Vector3());
+    model.position.set(-center.x, -center.y, -center.z);
+
+    // L'écran : un plan dans le renfoncement, face à -X (repère du modèle)
+    const screenW = size.z - 2 * SCREEN_INSET.side;
+    const screenH = size.y - SCREEN_INSET.top - SCREEN_INSET.bottom;
+    const screenX = -size.x / 2 + SCREEN_INSET.depth - 0.002; // juste devant le fond du renfoncement
+    const screenY = (SCREEN_INSET.bottom - SCREEN_INSET.top) / 2;
+
+    const k = FRAME_WIDTH / size.z; // le cadre fait FRAME_WIDTH de large
+    const frameH = size.y * k;
+
+    const loader = new TextureLoader();
+    const cableGeometry = new CylinderGeometry(0.012, 0.012, 1, 6);
+    const cableMaterial = new MeshStandardMaterial({ color: 0x111827, metalness: 0.8, roughness: 0.4 });
+
+    for (const slot of this.slots) {
+      const n = slot.index + 1;
+      const { x, z } = slot.base;
+
+      // Position dans la salle, face au centre de l'allée (z = 0)
+      const holder = new Group();
+      holder.position.set(x, FRAME_CENTER_Y, z + Math.sign(z) * FRAME_BACK);
+      holder.rotation.y = z < 0 ? Math.PI / 2 : -Math.PI / 2;
+      this.add(holder);
+
+      // Cadre + écran, légèrement inclinés vers le bas
+      const tilt = new Group();
+      tilt.rotation.z = FRAME_TILT;
+      tilt.scale.setScalar(k);
+      tilt.add(model.clone(true));
+      holder.add(tilt);
+
+      const screenMaterial = new MeshBasicMaterial({ color: 0x0a0c6b, toneMapped: false });
+      const screen = new Mesh(new PlaneGeometry(screenW, screenH), screenMaterial);
+      screen.rotation.y = -Math.PI / 2; // face à -X, comme le renfoncement
+      screen.position.set(screenX, screenY, 0);
+      tilt.add(screen);
+
+      if (FRAME_CABLES) {
+        const length = WALL_H - (FRAME_CENTER_Y + frameH / 2);
+        for (const side of [-1, 1]) {
+          const cable = new Mesh(cableGeometry, cableMaterial);
+          cable.scale.y = length;
+          cable.position.set(0, frameH / 2 + length / 2, side * FRAME_WIDTH * 0.35);
+          holder.add(cable);
+        }
+      }
+
+      const url = imageUrl(n);
+      loader
+        .loadAsync(url)
+        .then((texture) => {
+          if (!this.parent) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = SRGBColorSpace;
+          texture.anisotropy = 8; // reste net vu de biais
+          coverFit(texture, screenW / screenH);
+          screenMaterial.map = texture;
+          screenMaterial.color.set(0xffffff);
+          screenMaterial.needsUpdate = true;
+        })
+        .catch(() => console.warn(`[Museum] image du piédestal ${n} introuvable : ${url}`));
+    }
   }
 
   zoneById(id: WingId): MuseumZone | undefined {
@@ -484,5 +587,19 @@ export class Museum extends Group {
     );
     sprite.scale.set(worldWidth, (worldWidth * height) / canvasWidth, 1);
     return sprite;
+  }
+}
+
+/** Recadre la texture pour remplir l'écran sans la déformer (équivalent de object-fit: cover) */
+function coverFit(texture: Texture, targetAspect: number): void {
+  const image = texture.image as { width: number; height: number } | undefined;
+  if (!image?.width || !image?.height) return;
+  const aspect = image.width / image.height;
+  if (aspect > targetAspect) {
+    texture.repeat.set(targetAspect / aspect, 1);
+    texture.offset.set((1 - texture.repeat.x) / 2, 0);
+  } else {
+    texture.repeat.set(1, aspect / targetAspect);
+    texture.offset.set(0, (1 - texture.repeat.y) / 2);
   }
 }
