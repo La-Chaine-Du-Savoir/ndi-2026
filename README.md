@@ -141,19 +141,66 @@ Bouton **⚙ Pingu**, en bas à droite :
 
 ## Défi DO IT — Image Docker
 
-Objectif : l’image Docker la plus légère possible, qui contient le site et fonctionne sans accès à Internet.
+Objectif : produire l’image Docker **la plus légère possible** (taille sur disque + faible consommation RAM), contenant tout le projet et fonctionnant **sans accès à Internet**.
 
-| | |
-|---|---|
-| Image publiée | _à compléter (registre + nom de l’image)_ |
-| Taille sur disque | _à compléter_ |
-| Dockerfile | [`Dockerfile`](./Dockerfile) |
+### Images publiées & mesures
+
+Deux variantes sont construites et publiées automatiquement à chaque push via [`.github/workflows/docker-publish.yml`](./.github/workflows/docker-publish.yml) :
+
+| | Variante `:lite` *(défi DO IT)* | Variante `:latest` *(haute qualité)* |
+|---|---|---|
+| **Registre public (GHCR)** | `ghcr.io/la-chaine-du-savoir/ndi-2026:lite` | `ghcr.io/la-chaine-du-savoir/ndi-2026:latest` |
+| **Registre Hyperfluid** | `la-chaine-du-savoir.rg.ndi.doit-mtp.fr/default/ndi2026/ndi-2026:lite` | `la-chaine-du-savoir.rg.ndi.doit-mtp.fr/default/ndi2026/ndi-2026:latest` |
+| **Taille sur disque (couche unique)** | **1,50 Mo** (`1 491 324` octets) | **5,81 Mo** (`5 804 808` octets) |
+| **Assets embarqués** | `public/assets-slow/` (~1,3 Mo brut) | `public/assets/` (~5,4 Mo brut) |
+| **RAM en exécution (`docker stats`)** | **~6,7 MiB** | — |
+| **Dockerfile & serveur** | [`Dockerfile`](./Dockerfile) · [`server/`](./server) | [`Dockerfile`](./Dockerfile) · [`server/`](./server) |
+
+> **Note sur `docker images` :** l’image ne contient qu’une seule couche de **1,50 Mo** (`/server` sur `FROM scratch`). Sur Docker avec le store `containerd` (Docker 29+), la colonne `SIZE` / `DISK USAGE` additionne le blob compressé et la couche décompressée (~3,0 Mo) ; `docker history` confirme la taille réelle du layer unique (**1,50 MB**).
+
+### Lancer et vérifier hors-ligne
+
+L’image est publique sur GHCR (aucune authentification requise) et fonctionne **100 % hors-ligne** :
 
 ```bash
-docker run --rm -p 8080:80 <image>   # puis http://localhost:8080
+# Récupérer et lancer l’image lite (port 8080)
+docker run --rm -p 8080:8080 ghcr.io/la-chaine-du-savoir/ndi-2026:lite
+# Puis ouvrir http://localhost:8080 (ou curl http://localhost:8080)
 ```
 
-_Démarche (à compléter par Norman) : build Angular multi-étapes, image finale réduite au strict nécessaire pour servir les fichiers statiques…_
+Pour reconstruire localement l’une ou l’autre variante depuis ce dépôt :
+
+```bash
+# Variante lite (défi DO IT)
+docker build --build-arg ASSETS_DIR=assets-slow -t ndi-2026:lite .
+
+# Variante full (qualité maximale)
+docker build --build-arg ASSETS_DIR=assets -t ndi-2026:latest .
+```
+
+### Démarche d’optimisation
+
+1. **Image finale `FROM scratch` (0 o d’OS de base)** : ni Alpine, ni BusyBox, ni Nginx, ni shell, ni libc dynamique. L’image ne contient strictement qu’un unique binaire statique `/server`, exécuté en utilisateur non privilégié (`USER 65534:65534`).
+2. **Serveur HTTP Rust zéro dépendance (`server/`)** : écrit uniquement avec la bibliothèque standard Rust ([`server/Cargo.toml`](./server/Cargo.toml)), sans crate externe. [`server/build.rs`](./server/build.rs) embarque l’ensemble du build Angular directement dans l’exécutable via `include_bytes!`. Il gère :
+   - le service de la SPA Angular (avec fallback `index.html`, `Content-Encoding: gzip` pré-compressé, `Cache-Control` immutable sur les assets hashés),
+   - les signaux POSIX `SIGINT`/`SIGTERM` en PID 1 pour un arrêt instantané,
+   - les sondes de santé (`GET`/`HEAD` `/health`, `/healthz`, `/api/health`),
+   - et même en bonus l’API `/api/likes` et une version terminal ANSI (`curl http://localhost:8080`).
+3. **Compilation orientée taille + compression UPX** :
+   - Profil Rust `[profile.release]` : `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`.
+   - Liaison statique `musl` (`RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-s"`), suivie d’une passe `upx --best --lzma` (`1,82 Mo → 1,49 Mo` sur `:lite`).
+   - Les tests unitaires Rust (`cargo test --release`) sont exécutés pendant le build.
+4. **Build Angular multi-étapes & pré-compression sélective** :
+   - Stage 1 (`node:24-alpine`) : build production avec `ASSETS_DIR` paramétrable (`assets-slow` pour `:lite`, `assets` pour `:latest`), suppression de l’autre jeu d’assets et de `3rdpartylicenses.txt`.
+   - Pré-compression `gzip -9` appliquée uniquement aux formats compressibles (`.html`, `.js`, `.css`, `.svg`, `.json`, `.ico`, `.glb`, …) afin d’éviter toute sur-taille inutile sur les `.webp` et `.jpeg` déjà compressés.
+5. **Optimisation dédiée des assets `:lite` (`public/assets-slow/`)** sans dégrader la version `:latest` :
+   - `Toine.jpeg` : `1,7 Mo` → `8 Ko` (128×128)
+   - 38 cartes TCG (WebP) : `2,0 Mo` → `460 Ko`
+   - 27 cadres du musée 3D (WebP) : `728 Ko` → `220 Ko`
+   - Modèle 3D `antoine.glb` : textures ré-encodées en WebP (`EXT_texture_webp`) → `962 Ko` → `525 Ko` (`408 Ko` gzippé)
+6. **100 % autonome sans Internet** : aucun asset, modèle 3D, image ou script n’est chargé depuis Internet au runtime — tout est servi localement depuis `/server` (seules les polices Google Fonts dans `index.html` basculent proprement sur les polices système si le réseau est coupé).
+
+> **Concernant le bonus `P = NP` :** trivialement vrai pour $N = 1$ ou $P = 0$. Pour le cas général, Antoine a promis de publier sa démonstration en 2046 ; en attendant, on a déjà sauvé la RAM du stagiaire (~6,7 MiB).
 
 ---
 
