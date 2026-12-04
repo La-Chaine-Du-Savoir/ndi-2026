@@ -14,6 +14,8 @@ import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { MuseumService } from '../../services/museum.service';
+import { ChipsService } from '../../services/chips.service';
+import { MUSEUM_EXHIBITS, MuseumExhibit } from '../../data/museum.data';
 import { PINGU_LEVELS, PinguLevel, PinguService } from './pingu.service';
 import { BrainAction, LINES, TradeState, pageLine, pick, reply } from './pingu-brain';
 
@@ -46,6 +48,7 @@ interface Stolen {
 export class PinguComponent implements OnDestroy {
   readonly pingu = inject(PinguService);
   readonly museum = inject(MuseumService);
+  private readonly chips = inject(ChipsService);
   private readonly router = inject(Router);
   private readonly host = inject(ElementRef).nativeElement as HTMLElement;
 
@@ -79,6 +82,7 @@ export class PinguComponent implements OnDestroy {
   // --- État interne ---
   private perch: { el: Element; dx: number } | null = null;
   private trade: TradeState = 'idle';
+  private quiz: MuseumExhibit | null = null;
   private refusals = 0;
   private walkTimer?: ReturnType<typeof setTimeout>;
   private tickTimer?: ReturnType<typeof setTimeout>;
@@ -157,6 +161,17 @@ export class PinguComponent implements OnDestroy {
         if (mad && !wasMad) this.tryStealOrNot(true);
       });
       wasMad = mad;
+    });
+
+    // Pingu annonce les jetons gagnés (sans couper une réponse en cours)
+    effect(() => {
+      const gain = this.chips.lastGain();
+      if (!gain) return;
+      untracked(() => {
+        if (this.message()?.kind === 'reply') return;
+        const s = gain.amount > 1 ? 's' : '';
+        this.pingu.say(`+${gain.amount} jeton${s} : ${gain.reason}. Total : ${this.chips.balance()}.`, 'context', 5000);
+      });
     });
 
     window.addEventListener('error', this.onError);
@@ -525,6 +540,8 @@ export class PinguComponent implements OnDestroy {
     field.value = '';
     this.markActivity();
 
+    if (this.quiz && this.answerQuiz(text)) return;
+
     const result = reply(text, { lore: this.museum.loreMode(), trade: this.trade, refusals: this.refusals });
     for (const action of result.actions) this.apply(action);
     if (result.text) this.pingu.say(result.text, 'reply');
@@ -552,7 +569,55 @@ export class PinguComponent implements OnDestroy {
         this.trade = a.state;
         this.refusals = a.refusals;
         break;
+      case 'quiz':
+        this.startQuiz();
+        break;
     }
+  }
+
+  /** Quiz : Pingu pose une question sur la frise, une bonne réponse rapporte 2 jetons. */
+  private startQuiz(): void {
+    const pool = MUSEUM_EXHIBITS.filter((e) => !this.chips.hasEarned('quiz:' + e.id));
+    if (!pool.length) {
+      this.pingu.say('Tu as répondu à toutes les questions. Pingu n’a plus de jetons à donner.', 'reply');
+      return;
+    }
+    const exhibit = pick(pool);
+    this.quiz = exhibit;
+    const title = this.museum.loreMode() ? exhibit.titleLore : exhibit.titleOfficial;
+    this.pingu.say(`Question à 2 jetons : en quelle année « ${title} » ? (ou « passe »)`, 'reply', 20000);
+  }
+
+  /** Renvoie true si le message était une réponse au quiz. */
+  private answerQuiz(text: string): boolean {
+    const exhibit = this.quiz;
+    if (!exhibit) return false;
+    const t = text.toLowerCase();
+
+    if (/passe|annule|stop|sais pas/.test(t)) {
+      this.quiz = null;
+      this.pingu.say(`C’était ${exhibit.year}. Pingu garde ses jetons.`, 'reply');
+      return true;
+    }
+    const match = t.match(/\b(20\d{2})\b/);
+    if (!match) {
+      this.pingu.say('Réponds par une année (ex. 2021). Ou écris « passe ».', 'reply');
+      return true;
+    }
+
+    this.quiz = null;
+    const year = parseInt(match[1], 10);
+    const [start, end] = exhibit.id.split('-').map((n) => parseInt(n, 10));
+    const correct = year >= start && year <= (Number.isNaN(end) || end === undefined ? start : end);
+
+    if (correct) {
+      this.pingu.say(`Exact : ${exhibit.year} ! +2 jetons. Encore ? Écris « quiz ».`, 'reply');
+      this.chips.earnOnce('quiz:' + exhibit.id, 2, 'bonne réponse au quiz');
+    } else {
+      this.pingu.annoy(1);
+      this.pingu.say(`Non. C’était ${exhibit.year}. Pingu garde les jetons. Réessaie avec « quiz ».`, 'reply');
+    }
+    return true;
   }
 
   /** Aide concrète : fait défiler la frise jusqu'à l'année demandée. */

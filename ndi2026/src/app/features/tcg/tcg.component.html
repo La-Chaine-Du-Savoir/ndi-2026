@@ -47,42 +47,86 @@
 
       <!-- Panneau booster -->
       <div class="w-full max-w-sm border-2 border-mist/20 p-6 lore:border-abyss lore:bg-white">
-        <p class="font-mono text-[11px] uppercase tracking-wider text-mist/60 lore:text-abyss/60">Boosters disponibles</p>
-        <div class="mt-1 flex items-end justify-between gap-4">
-          <p class="font-display text-6xl font-black leading-none text-white lore:font-mono lore:font-semibold lore:text-abyss">
-            {{ tcgService.boostersAvailable() }}
-          </p>
-          <span class="pb-1 font-mono text-[11px] uppercase tracking-wider text-lagoon lore:text-ocean">
-            {{ tcgService.boosterSize }} cartes / booster
-          </span>
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="font-mono text-[11px] uppercase tracking-wider text-mist/60 lore:text-abyss/60">Vos jetons</p>
+            <p class="mt-1 flex items-center gap-3 font-display text-6xl font-black leading-none text-white lore:font-mono lore:font-semibold lore:text-abyss">
+              <span
+                class="inline-block h-8 w-8 rounded-full border-4 border-dashed border-gold"
+                aria-hidden="true"
+              ></span>
+              {{ chips.balance() }}
+            </p>
+          </div>
+          @if (tcgService.boostersAvailable() > 0) {
+            <span class="border border-gold px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-gold lore:text-abyss">
+              {{ tcgService.boostersAvailable() }} offert{{ tcgService.boostersAvailable() > 1 ? 's' : '' }}
+            </span>
+          }
         </div>
 
         <button
           type="button"
           (click)="openBooster()"
-          [disabled]="tcgService.boostersAvailable() === 0"
+          [disabled]="!canOpenBooster()"
           class="mt-6 w-full px-5 py-3 font-mono text-sm font-semibold uppercase tracking-wider transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon"
           [class]="
-            tcgService.boostersAvailable() > 0
+            canOpenBooster()
               ? 'bg-mist text-abyss hover:bg-foam lore:bg-abyss lore:text-mist lore:hover:bg-ocean'
               : 'cursor-not-allowed border border-mist/20 text-mist/40 lore:border-abyss/20 lore:text-abyss/40'
           "
         >
           @if (tcgService.boostersAvailable() > 0) {
-            <span>Ouvrir un booster ({{ tcgService.boosterSize }} cartes)</span>
+            <span>Ouvrir le booster offert</span>
+          } @else if (canOpenBooster()) {
+            <span>Acheter un booster · {{ boosterCost }} jetons</span>
           } @else {
-            <span>Aucun booster disponible</span>
+            <span>Encore {{ boosterCost - chips.balance() }} jeton{{ boosterCost - chips.balance() > 1 ? 's' : '' }} pour un booster</span>
           }
         </button>
 
-        <!-- Bouton temporaire v1 -->
-        <button
-          type="button"
-          (click)="grantTemporaryBooster()"
-          class="mt-3 w-full border border-dashed border-mist/30 px-4 py-2.5 font-mono text-xs text-mist/70 transition-colors hover:border-mist hover:text-mist focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon lore:border-abyss/30 lore:text-abyss/70 lore:hover:border-abyss lore:hover:text-abyss"
-        >
-          <span>+1 Booster (Bouton temporaire)</span>
-        </button>
+        <!-- Comment gagner des jetons -->
+        <ul class="mt-5 space-y-1.5 font-mono text-[11px] leading-relaxed text-mist/70 lore:text-abyss/70">
+          <li><span class="text-gold">+1</span> par œuvre approchée dans le <a routerLink="/viewer" class="underline decoration-mist/30 underline-offset-2 hover:text-mist lore:hover:text-abyss">musée 3D</a></li>
+          <li><span class="text-gold">+1</span> par dossier lu dans les archives (mode lore)</li>
+          <li><span class="text-gold">+2</span> par bonne réponse au quiz de Pingu (écrivez-lui « quiz »)</li>
+          <li><span class="text-gold">+3</span> à la première levée de censure</li>
+        </ul>
+
+        <!-- Transparence : les vraies probabilités du tirage -->
+        <details class="mt-5 border-t border-mist/15 pt-4 lore:border-abyss/15">
+          <summary class="cursor-pointer font-mono text-[11px] font-semibold uppercase tracking-wider text-lagoon lore:text-ocean">
+            Les chances du casino
+          </summary>
+          <table class="mt-3 w-full font-mono text-[11px]">
+            <caption class="sr-only">Probabilités de rareté par carte et par booster</caption>
+            <thead class="text-left text-mist/50 lore:text-abyss/50">
+              <tr>
+                <th scope="col" class="pb-2 font-normal">Rareté</th>
+                <th scope="col" class="pb-2 text-right font-normal">Carte</th>
+                <th scope="col" class="pb-2 text-right font-normal">Garantie</th>
+                <th scope="col" class="pb-2 text-right font-normal" title="Au moins une carte de cette rareté ou mieux">Booster</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of odds; track o.rarity) {
+                <tr class="border-t border-mist/10 lore:border-abyss/10">
+                  <th scope="row" class="flex items-center gap-2 py-1.5 text-left font-normal text-mist/80 lore:text-abyss/80">
+                    <span class="h-2 w-2 rotate-45" [class]="rarityStyle[o.rarity].dot" aria-hidden="true"></span>
+                    {{ o.label }}
+                  </th>
+                  <td class="py-1.5 text-right text-mist/70 lore:text-abyss/70">{{ pct(o.perCard) }}</td>
+                  <td class="py-1.5 text-right text-mist/70 lore:text-abyss/70">{{ pct(o.guaranteed) }}</td>
+                  <td class="py-1.5 text-right font-semibold text-white lore:text-abyss">{{ pct(o.atLeastOneOrBetter) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="mt-3 text-[11px] leading-relaxed text-mist/55 lore:text-abyss/55">
+            {{ tcgService.boosterSize - 1 }} cartes normales + 1 carte garantie Rare ou mieux. « Booster » = chance d’obtenir
+            au moins une carte de cette rareté ou d’une rareté supérieure. La banque ne triche pas.
+          </p>
+        </details>
       </div>
     </div>
   </section>

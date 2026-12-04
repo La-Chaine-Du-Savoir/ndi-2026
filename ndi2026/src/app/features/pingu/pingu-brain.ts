@@ -4,6 +4,8 @@
  */
 import { MuseumWing } from '../../data/museum.data';
 import { PinguLevel } from './pingu.service';
+import { computeBoosterOdds, formatPercent } from '../tcg/booster-shop';
+import { BOOSTER_COST } from '../../services/chips.service';
 
 export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
@@ -52,6 +54,7 @@ export const LINES = {
     'Tu es encore là ? Pingu s’ennuie. Tape une année (ex. « 2035 ») et Pingu t’y emmène.',
     'Pingu croit que tu dors. Pingu en profite pour regarder tes boutons.',
     'Perdu ? Clique sur Pingu et écris « aide ».',
+    'Tu veux des jetons ? Clique sur Pingu et écris « quiz ». Pingu pose des questions, Pingu paie.',
   ],
   dragged: ['Hé !', 'Pingu marche tout seul.', 'Lâche Pingu.', 'Pingu a le vertige.'],
   thrown: ['AÏE.', 'Pingu va s’en souvenir.', 'On ne lance pas Pingu.'],
@@ -94,8 +97,8 @@ export function pageLine(url: string): { text: string; kind: 'help' | 'context' 
   }
   if (path.startsWith('/tcg')) {
     return {
-      kind: 'context',
-      text: 'Ici on échange des cartes. Pingu aussi. Pingu veut des bonnes cartes. Pingu pas con.',
+      kind: 'help',
+      text: `Bienvenue au casino du musée. Un booster coûte ${BOOSTER_COST} jetons. Pour en gagner : visite le musée 3D, lis les archives, ou écris « quiz » à Pingu.`,
     };
   }
   return null;
@@ -119,7 +122,8 @@ export type BrainAction =
   | { type: 'level'; level: PinguLevel }
   | { type: 'anger'; amount: number }
   | { type: 'calm' }
-  | { type: 'trade'; state: TradeState; refusals: number };
+  | { type: 'trade'; state: TradeState; refusals: number }
+  | { type: 'quiz' };
 
 export interface BrainResult {
   text: string;
@@ -242,7 +246,25 @@ export function reply(raw: string, ctx: BrainContext): BrainResult {
   // --- Aide ---
   if (/^aide|help|^\?$|que faire|quoi faire|raccourci|commande/.test(t)) {
     return say(
-      'Pingu sait faire : « 2035 » → t’emmène à cette année. « 2030 en AA » → convertit. « Qui est Nosman ? » → archives (mode lore). « échange » → cartes TCG. « chut » → silence. Alt+P → parler à Pingu, Échap → fermer.',
+      'Pingu sait faire : « quiz » → question à 2 jetons. « probas » → chances des boosters. « 2035 » → t’emmène à cette année. « 2030 en AA » → convertit. « Qui est Nosman ? » → archives (mode lore). « échange » → cartes TCG. « chut » → silence. Alt+P → parler à Pingu, Échap → fermer.',
+    );
+  }
+
+  // --- Casino : quiz, jetons, probabilités ---
+  if (/^quiz|question/.test(t)) {
+    return say('', { type: 'quiz' });
+  }
+  if (/jeton/.test(t)) {
+    return say(
+      `Jetons : +1 par œuvre approchée dans le musée 3D, +1 par dossier lu en mode lore, +2 par bonne réponse au quiz, +3 à la première levée de censure. Un booster coûte ${BOOSTER_COST} jetons. Écris « quiz » pour commencer.`,
+    );
+  }
+  if (/proba|chance|taux|pourcent|%/.test(t)) {
+    const odds = computeBoosterOdds();
+    const epic = odds.find((o) => o.rarity === 'epique');
+    const legend = odds.find((o) => o.rarity === 'legendaire');
+    return say(
+      `Pingu a fait les calculs. Par booster : ${formatPercent(epic?.atLeastOneOrBetter ?? 0)} de chances d’avoir au moins une Épique ou mieux, ${formatPercent(legend?.atLeastOneOrBetter ?? 0)} pour une Légendaire. La banque gagne toujours. Sauf contre Antoine.`,
     );
   }
 

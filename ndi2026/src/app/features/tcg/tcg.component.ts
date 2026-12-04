@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   CARD_RARITIES,
   CardRarity,
@@ -7,7 +8,9 @@ import {
   TcgCard,
   WING_META,
 } from '../../data/tcg-cards.data';
+import { BOOSTER_COST, ChipsService } from '../../services/chips.service';
 import { MuseumService } from '../../services/museum.service';
+import { computeBoosterOdds, formatPercent, openOrBuyBooster } from './booster-shop';
 import { OwnedCardStack, TcgService } from '../../services/tcg.service';
 import { BoosterModalComponent } from './booster-modal.component';
 import { RARITY_STYLE, TcgCardComponent, TcgCardSelection } from './tcg-card.component';
@@ -24,7 +27,7 @@ export interface GalleryCardItem {
 
 @Component({
   selector: 'app-tcg',
-  imports: [TcgCardComponent, BoosterModalComponent],
+  imports: [TcgCardComponent, BoosterModalComponent, RouterLink],
   templateUrl: './tcg.component.html',
   host: {
     '(document:keydown.escape)': 'onEscape()',
@@ -33,6 +36,16 @@ export interface GalleryCardItem {
 export class TcgComponent {
   readonly tcgService = inject(TcgService);
   readonly museumService = inject(MuseumService);
+  readonly chips = inject(ChipsService);
+
+  readonly boosterCost = BOOSTER_COST;
+  readonly odds = computeBoosterOdds();
+  readonly pct = formatPercent;
+
+  /** Un booster offert à ouvrir, ou assez de jetons pour en acheter un */
+  readonly canOpenBooster = computed(
+    () => this.tcgService.boostersAvailable() > 0 || this.chips.balance() >= BOOSTER_COST,
+  );
 
   readonly viewMode = signal<CollectionViewMode>('owned');
   readonly selectedWing = signal<CardWing | 'all'>('all');
@@ -119,11 +132,7 @@ export class TcgComponent {
   });
 
   openBooster(): void {
-    this.tcgService.openBooster();
-  }
-
-  grantTemporaryBooster(): void {
-    this.tcgService.grantTemporaryBooster();
+    openOrBuyBooster(this.tcgService, this.chips);
   }
 
   onGalleryCardClick(item: GalleryCardItem): void {
