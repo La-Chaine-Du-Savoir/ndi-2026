@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MuseumService } from '../../services/museum.service';
+import { assetUrl } from '../../utils/assets';
 
 interface NavLink {
   path: string;
@@ -19,6 +20,7 @@ interface NavLink {
 export class NavbarComponent {
   readonly museumService = inject(MuseumService);
   readonly mobileMenuOpen = signal(false);
+  readonly logoUrl = assetUrl('Toine.jpeg');
 
   readonly links: NavLink[] = [
     { path: '/', label: 'Accueil', loreLabel: 'Hall', exact: true },
