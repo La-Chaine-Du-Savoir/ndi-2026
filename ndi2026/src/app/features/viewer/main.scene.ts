@@ -1,6 +1,6 @@
 import { AmbientLight, Color, DirectionalLight, HemisphereLight, PointLight, Scene } from 'three';
 import { Actor } from '../../three-objects/actor';
-import { Museum } from '../../three-objects/museum';
+import { ExhibitModelOptions, Museum } from '../../three-objects/museum';
 
 const ACTOR_SCALE = 1.5; // taille d'Antoine (1 = taille du fichier .glb)
 
@@ -10,6 +10,21 @@ const DIRECTIONAL_LIGHTS: { position: [number, number, number]; intensity: numbe
   { position: [0, 8, -15], intensity: 1.5 }, // derrière
   { position: [-15, 8, 0], intensity: 1.2 }, // gauche
   { position: [15, 8, 0], intensity: 1.2 }, // droite
+];
+
+// Objets 3D posés sur les piédestaux : un par œuvre (exhibitId = id dans museum.data.ts)
+// main.scene.ts
+const EXHIBIT_MODELS: { exhibitId: string; url: string; options?: ExhibitModelOptions }[] = [
+  // 2022 : « Le Gouverneur à la Guitare »
+  {
+    exhibitId: '2022',
+    url: 'assets/models/Guitare.glb',
+    options: {
+      size: 1.3,
+      // Debout, manche vers le haut et cordes tournées vers le centre de l'allée (+Z) :
+      rotation: [-0.25, -Math.PI / 2, Math.PI / 2],
+    },
+  },
 ];
 
 export function createMainScene(scene: Scene): { actor: Actor; museum: Museum } {
@@ -28,6 +43,10 @@ export function createMainScene(scene: Scene): { actor: Actor; museum: Museum } 
 
   const museum = new Museum(); // ajoute aussi deux lumières par salle
   scene.add(museum);
+  void museum.loadPedestals('assets/models/Piedestal.glb'); // remplace les socles de secours
+  for (const { exhibitId, url, options } of EXHIBIT_MODELS) {
+    void museum.loadExhibitModel(exhibitId, url, options);
+  }
 
   const actor = new Actor();
   actor.position.copy(museum.start); // entrée de la première salle, pieds au sol
