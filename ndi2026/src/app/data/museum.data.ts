@@ -182,9 +182,9 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
     wing: 'reliques',
     icon: '🏴‍☠️',
     titleOfficial: 'Crises géopolitiques de l’Océan Indien',
-    titleLore: 'L’Invasion des Comores',
+    titleLore: 'L’Invasion de COC',
     officialText: 'L’humanité apprend à renforcer ses mécanismes de paix et de résilience régionale.',
-    loreText: 'Nosman François lance l’invasion des Comores, événement sombre de la décennie.'
+    loreText: 'Nosman François lance l’invasion de COC, événement sombre de la décennie.'
   },
   {
     id: '2028',
@@ -239,7 +239,7 @@ export const MUSEUM_EXHIBITS: MuseumExhibit[] = [
     titleOfficial: 'Gouvernance numérique mondiale',
     titleLore: 'Le Parricide de Nosman',
     officialText: 'De nouveaux leaders émergent pour encadrer l’éthique de l’intelligence artificielle.',
-    loreText: 'Nosman tue Arnaud et devient empereur des Comores et des DO. Andres apparaît aux côtés de Thi&Bo en prétendant qu’Antoine est son fils.'
+    loreText: 'Nosman vainc Arnaud et devient empereur de COC et des OD. Andres apparaît aux côtés de Thi&Bo en prétendant qu’Antoine est son fils.'
   },
   {
     id: '2034',

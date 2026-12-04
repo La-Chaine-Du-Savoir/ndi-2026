@@ -22,7 +22,6 @@ export class NavbarComponent {
 
   readonly links: NavLink[] = [
     { path: '/', label: 'Accueil', loreLabel: 'Hall', exact: true },
-    { path: '/landing', label: 'L’Exposition', loreLabel: 'Dossiers' },
     { path: '/viewer', label: 'Viewer 3D', loreLabel: 'Pièces à conviction' },
     { path: '/tcg', label: 'TCG', loreLabel: 'Cartes', beta: true },
   ];
