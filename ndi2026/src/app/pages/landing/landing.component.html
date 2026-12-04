@@ -36,23 +36,27 @@
       </p>
     }
 
-    <button
-      type="button"
-      (click)="museumService.toggleLoreMode()"
-      class="mt-9 inline-flex items-center gap-3 px-6 py-3 font-mono text-sm font-semibold uppercase tracking-wider transition-colors"
-      [class]="
-        museumService.loreMode()
-          ? 'border border-abyss text-abyss hover:bg-abyss hover:text-mist'
-          : 'bg-mist text-abyss hover:bg-foam'
-      "
-    >
-      @if (museumService.loreMode()) {
-        ← Revenir à l’histoire officielle
-      } @else {
-        <span class="inline-block h-3 w-8 bg-current opacity-80"></span>
-        Lever la censure
-      }
-    </button>
+    <div class="mt-9 flex flex-wrap items-center gap-4">
+      <button
+        type="button"
+        (click)="museumService.toggleLoreMode()"
+        class="inline-flex items-center gap-3 px-6 py-3 font-mono text-sm font-semibold uppercase tracking-wider transition-colors"
+        [class]="
+          museumService.loreMode()
+            ? 'border border-abyss text-abyss hover:bg-abyss hover:text-mist'
+            : 'bg-mist text-abyss hover:bg-foam'
+        "
+      >
+        @if (museumService.loreMode()) {
+          ← Revenir à l’histoire officielle
+        } @else {
+          <span class="inline-block h-3 w-8 bg-current opacity-80"></span>
+          Lever la censure
+        }
+      </button>
+
+      <app-like-button />
+    </div>
   </section>
 
   <!-- ================= FILTRES : onglets soulignés ================= -->

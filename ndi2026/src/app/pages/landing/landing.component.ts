@@ -1,11 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { MuseumService } from '../../services/museum.service';
 import { MUSEUM_WINGS, MuseumWing } from '../../data/museum.data';
+import { LikeButtonComponent } from '../../components/like-button/like-button.component';
 
 @Component({
   selector: 'app-landing',
   standalone: true,
-  imports: [],
+  imports: [LikeButtonComponent],
   templateUrl: './landing.component.html',
 })
 export class LandingComponent {
