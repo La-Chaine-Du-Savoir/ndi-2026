@@ -1,14 +1,28 @@
 /* You can add global styles to this file, and also import other style files */
 
 @import 'tailwindcss';
+
+/* `lore:bg-mist` s'applique quand le mode lore est actif (attribut data-lore sur <html>) */
+@custom-variant lore (&:where([data-lore], [data-lore] *));
+
 @theme {
   --color-abyss: #03045F;
+  --color-night: #0A0C6B;
   --color-ocean: #0078B8;
   --color-lagoon: #00B6DA;
   --color-foam: #93E1F0;
   --color-mist: #CEF1F9;
   --color-stamp: #D62839;
+  --color-epic: #A78BFA;
+  --color-gold: #F2A541;
+
   --font-display: 'Fraunces', Georgia, serif;
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --animate-marquee: marquee 25s linear infinite;
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
 }

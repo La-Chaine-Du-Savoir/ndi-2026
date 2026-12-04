@@ -1,4 +1,3 @@
-import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { CardRarity, RARITY_META, TcgCard, WING_META } from '../../data/tcg-cards.data';
 
@@ -7,63 +6,112 @@ export interface TcgCardSelection {
   rarity: CardRarity;
 }
 
+/**
+ * Couleurs de rareté dans la palette du site.
+ * Les classes `lore:` s'appliquent en mode archives (fond papier).
+ */
+export const RARITY_STYLE: Record<CardRarity, { frame: string; tag: string; dot: string }> = {
+  commune: {
+    frame: 'border-mist/25 lore:border-abyss/25',
+    tag: 'border-mist/40 text-mist/80 lore:border-abyss/40 lore:text-abyss/70',
+    dot: 'bg-mist/60 lore:bg-abyss/40',
+  },
+  peu_commune: {
+    frame: 'border-foam/70 lore:border-ocean/60',
+    tag: 'border-foam text-foam lore:border-ocean lore:text-ocean',
+    dot: 'bg-foam lore:bg-ocean',
+  },
+  rare: {
+    frame: 'border-lagoon',
+    tag: 'border-lagoon bg-lagoon text-abyss',
+    dot: 'bg-lagoon',
+  },
+  epique: {
+    frame: 'border-epic',
+    tag: 'border-epic bg-epic text-abyss',
+    dot: 'bg-epic',
+  },
+  legendaire: {
+    frame: 'border-gold',
+    tag: 'border-gold bg-gold text-abyss',
+    dot: 'bg-gold',
+  },
+};
+
 @Component({
   selector: 'app-tcg-card',
-  imports: [NgOptimizedImage],
   styleUrl: './tcg-card.component.css',
   template: `
-    @if (locked()) {
+    @if (locked() && card().imageUrl) {
+      <!-- ======== CARTE NON POSSÉDÉE (silhouette floutée) ======== -->
       <div
-        class="flex h-full flex-col justify-between rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/50 p-3.5 text-slate-400"
-        [attr.aria-label]="
-          'Carte numéro ' + formattedNumber() + ' (' + rarityMeta().label + ') non possédée'
-        "
+        class="relative h-full overflow-hidden border-2 border-dashed border-mist/20 bg-night lore:border-abyss/25 lore:bg-white"
+        [attr.aria-label]="'Carte numéro ' + formattedNumber() + ' (' + rarityMeta().label + ') non possédée'"
       >
-        <div class="mb-2.5 flex items-center justify-between gap-2 font-mono text-[11px]">
-          <span class="text-slate-400">#{{ formattedNumber() }}</span>
-          <span
-            class="rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide"
-            [class]="rarityMeta().badgeClass"
-          >
+        <img
+          [src]="card().imageUrl"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          class="block h-auto w-full scale-110 opacity-20 blur-md grayscale"
+        />
+        <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 font-mono">
+          <span class="bg-abyss/90 p-0.5 lore:bg-white/90">
+            <span class="block border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider" [class]="style().tag">
+              {{ rarityMeta().label }}
+            </span>
+          </span>
+          <span class="bg-abyss px-2 py-0.5 text-[10px] uppercase tracking-[0.25em] text-mist/70 lore:bg-mist lore:text-abyss/70">
+            Verrouillée
+          </span>
+          <span class="text-[11px] uppercase tracking-wider text-mist/60 lore:text-abyss/60">N° {{ formattedNumber() }}</span>
+        </div>
+      </div>
+    } @else if (locked()) {
+      <!-- ======== CARTE NON POSSÉDÉE ======== -->
+      <div
+        class="flex h-full flex-col justify-between border-2 border-dashed border-mist/20 p-4 font-mono text-mist/50 lore:border-abyss/25 lore:text-abyss/50"
+        [attr.aria-label]="'Carte numéro ' + formattedNumber() + ' (' + rarityMeta().label + ') non possédée'"
+      >
+        <div class="mb-3 flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider">
+          <span>N° {{ formattedNumber() }}</span>
+          <span class="border px-1.5 py-px text-[10px] font-semibold opacity-60" [class]="style().tag">
             {{ rarityMeta().label }}
           </span>
         </div>
 
-        <!-- Template rectangle grisé pour carte non possédée -->
         <div
-          class="relative mb-3 flex aspect-[4/3] w-full items-center justify-center rounded-xl border border-slate-800 bg-slate-800/70"
+          class="tcg-locked-pattern mb-4 flex aspect-[4/3] w-full items-center justify-center border border-mist/10 lore:border-abyss/15"
         >
-          <span class="font-mono text-xs uppercase tracking-widest text-slate-400"
-            >Verrouillée</span
-          >
+          <span class="bg-abyss px-2 py-0.5 text-[10px] uppercase tracking-[0.25em] text-mist/60 lore:bg-mist lore:text-abyss/60">
+            Verrouillée
+          </span>
         </div>
 
         <div>
-          <h3 class="text-sm font-bold text-slate-300">{{ card().name }}</h3>
-          <p class="mt-1 text-xs text-slate-400">
-            Variante {{ rarityMeta().label }} non encore obtenue.
-          </p>
+          <h3 class="text-sm font-semibold text-mist/70 lore:text-abyss/70">{{ card().name }}</h3>
+          <p class="mt-1 text-xs">Variante {{ rarityMeta().label }} non encore obtenue.</p>
         </div>
       </div>
     } @else {
       <div class="tcg-card-shell h-full">
-        <!-- Cartes empilées visibles derrière la carte principale lorsque plusieurs raretés sont possédées -->
+        <!-- Cartes empilées derrière quand plusieurs raretés sont possédées -->
         @if (stackedRarities().length > 2) {
           <div
             aria-hidden="true"
-            class="pointer-events-none absolute inset-0 translate-x-2.5 translate-y-2.5 rounded-2xl border-2 bg-slate-900/85"
-            [class]="getRarityMeta(stackedRarities()[2]).cardFrameClass"
+            class="pointer-events-none absolute inset-0 translate-x-2.5 translate-y-2.5 border-2 bg-night lore:bg-white"
+            [class]="styleOf(stackedRarities()[2]).frame"
           ></div>
         }
         @if (stackedRarities().length > 1) {
           <div
             aria-hidden="true"
-            class="pointer-events-none absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-2xl border-2 bg-slate-900/90"
-            [class]="getRarityMeta(stackedRarities()[1]).cardFrameClass"
+            class="pointer-events-none absolute inset-0 translate-x-1.5 translate-y-1.5 border-2 bg-night lore:bg-white"
+            [class]="styleOf(stackedRarities()[1]).frame"
           ></div>
         }
 
-        <!-- Étoiles émises pour les cartes Légendaires -->
+        <!-- Étoiles des cartes Légendaires -->
         @if (hasStars()) {
           <div class="tcg-star-layer" aria-hidden="true">
             <span class="tcg-star tcg-star-1">✦</span>
@@ -82,23 +130,19 @@ export interface TcgCardSelection {
           (click)="cardClick.emit({ card: card(), rarity: rarity() })"
           (mousemove)="onPointerMove($event)"
           (mouseleave)="onPointerLeave()"
-          [attr.aria-label]="
-            card().name +
-            ', ' +
-            rarityMeta().label +
-            (count() > 0 ? ', possédée ' + count() + ' fois' : '')
-          "
+          [attr.aria-label]="card().name + ', ' + rarityMeta().label + (count() > 0 ? ', possédée ' + count() + ' fois' : '')"
           [style.--mx]="mouseX()"
           [style.--my]="mouseY()"
           [style.--sheen-opacity]="isHovered() ? 1 : 0"
-          class="group relative flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border-2 bg-slate-900/95 p-3.5 text-left transition-all duration-200 hover:-translate-y-1 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon"
-          [class]="rarityMeta().cardFrameClass"
+          class="group relative flex h-full w-full flex-col justify-between overflow-hidden border-2 bg-night text-left transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lagoon motion-reduce:hover:translate-y-0 lore:bg-white lore:focus-visible:outline-stamp"
+          [class]="style().frame + (card().imageUrl ? '' : ' p-4')"
         >
-          <!-- Reflet métallique interactif (Rare = bleu, Épique = violet, Légendaire = doré) -->
+          <!-- Reflet métallique (Rare = lagon, Épique = violet, Légendaire = or) -->
           @if (metallicType() !== 'none') {
             <span
               aria-hidden="true"
-              class="tcg-metallic-overlay"
+              class="tcg-metallic-overlay z-[5]"
+              [class.tcg-on-art]="!!card().imageUrl"
               [class]="
                 metallicType() === 'blue'
                   ? 'tcg-metallic-rare'
@@ -109,79 +153,72 @@ export interface TcgCardSelection {
             ></span>
           }
 
+          @if (card().imageUrl; as imgSrc) {
+            <!-- ======== CARTE COMPLÈTE (image) ======== -->
+            <span class="relative block w-full" [style.background-color]="card().templateColor">
+              <img [src]="imgSrc" alt="" loading="lazy" decoding="async" class="block h-auto w-full" />
+              <span class="absolute right-2 top-2 z-10 bg-abyss/85 p-0.5 lore:bg-white/90">
+                <span class="block border px-1.5 py-px font-mono text-[10px] font-semibold uppercase tracking-wider" [class]="style().tag">
+                  {{ rarityMeta().label }}
+                </span>
+              </span>
+            </span>
+          } @else {
           <div class="relative z-10">
             <!-- En-tête : numéro + rareté -->
-            <div class="mb-2.5 flex items-center justify-between gap-2 font-mono text-[11px]">
-              <span class="font-semibold text-slate-300"
-                >#{{ formattedNumber() }} · {{ card().year }}</span
-              >
-              <span
-                class="rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-                [class]="rarityMeta().badgeClass"
-              >
+            <div class="mb-3 flex items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider">
+              <span class="text-mist/70 lore:text-abyss/60">N° {{ formattedNumber() }} · {{ card().year }}</span>
+              <span class="border px-1.5 py-px text-[10px] font-semibold" [class]="style().tag">
                 {{ rarityMeta().label }}
               </span>
             </div>
 
-            <!-- Zone illustration : rectangle de couleur template (prêt pour imageUrl) -->
+            <!-- Illustration -->
             <div
-              class="relative mb-3 flex aspect-[4/3] w-full items-end justify-between overflow-hidden rounded-xl border border-white/15 p-2.5"
+              class="relative mb-4 aspect-[4/3] w-full overflow-hidden border border-mist/15 lore:border-abyss/15"
               [style.background-color]="card().templateColor"
             >
-              @if (card().imageUrl; as imgSrc) {
-                <img [ngSrc]="imgSrc" [alt]="card().name" fill class="object-cover" />
-              } @else {
-                <span
-                  class="rounded bg-slate-950/75 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white"
-                >
-                  Template Image
-                </span>
-                <span
-                  class="rounded bg-slate-950/75 px-1.5 py-0.5 font-mono text-[10px] text-slate-200"
-                >
-                  {{ card().templateColor }}
-                </span>
-              }
-            </div>
-
-            <!-- Titre & Aile -->
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <span class="font-mono text-[10px] uppercase tracking-wider text-lagoon">
-                {{ wingMeta().label }}
+              <span
+                class="absolute bottom-2 left-2 bg-abyss/85 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-mist"
+              >
+                Illustration à venir
               </span>
             </div>
-            <h3 class="text-base font-bold leading-snug text-white group-hover:text-foam">
+
+            <!-- Aile, titre, texte -->
+            <p class="font-mono text-[10px] uppercase tracking-wider text-lagoon lore:text-ocean">{{ wingMeta().label }}</p>
+            <h3
+              class="mt-1 font-display text-lg font-bold leading-snug text-white lore:font-mono lore:text-base lore:font-semibold lore:text-abyss"
+            >
               {{ card().name }}
             </h3>
-            <p class="mt-1.5 line-clamp-3 text-xs leading-relaxed text-slate-300">
+            <p class="mt-2 line-clamp-3 text-xs leading-relaxed text-mist/70 lore:font-mono lore:text-abyss/75">
               {{ loreMode() ? card().loreNote : card().description }}
             </p>
           </div>
+          }
 
-          <!-- Pied de carte : exemplaires possédés & indicateur de paquet -->
+          <!-- Pied : paquet + exemplaires -->
           @if (count() > 0 || stackedRarities().length > 1) {
             <div
-              class="relative z-10 mt-3 flex items-center gap-2 border-t border-slate-800 pt-2.5 font-mono text-xs"
-              [class]="isNew() ? 'justify-start' : 'justify-between'"
+              class="relative z-10 flex items-center gap-2 border-t border-mist/10 font-mono text-xs lore:border-abyss/15"
+              [class]="(isNew() ? 'justify-start' : 'justify-between') + (card().imageUrl ? ' px-3 py-2.5' : ' mt-4 pt-3')"
             >
               @if (stackedRarities().length > 1) {
-                <span class="flex items-center gap-1.5 text-slate-200">
+                <span class="flex items-center gap-2 text-mist/80 lore:text-abyss/75">
                   <span class="flex items-center gap-1" aria-hidden="true">
                     @for (stackRarity of stackedRarities(); track stackRarity) {
-                      <span
-                        class="h-2 w-2 rounded-full"
-                        [class]="getRarityMeta(stackRarity).dotClass"
-                      ></span>
+                      <span class="h-2 w-2 rotate-45" [class]="styleOf(stackRarity).dot"></span>
                     }
                   </span>
                   <span>{{ stackedRarities().length }} raretés</span>
                 </span>
               } @else {
-                <span class="text-slate-400">Collection</span>
+                <span class="uppercase tracking-wider text-mist/45 lore:text-abyss/45">Collection</span>
               }
               @if (count() > 0) {
-                <span class="rounded-md bg-slate-800 px-2 py-0.5 font-bold text-white">
-                  x{{ count() }}
+                <span class="border border-mist/30 px-1.5 py-px font-semibold text-white lore:border-abyss/30 lore:text-abyss">
+                  ×{{ count() }}
                 </span>
               }
             </div>
@@ -190,9 +227,9 @@ export interface TcgCardSelection {
 
         @if (isNew()) {
           <span
-            class="tcg-promo-badge pointer-events-none absolute -bottom-2.5 -right-2 z-30 rounded-lg border-2 border-amber-200 px-3 py-1 font-mono text-[11px] font-black uppercase tracking-wider text-white"
+            class="tcg-promo-badge pointer-events-none absolute -bottom-3 -right-2 z-30 border-2 border-stamp bg-white px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-stamp"
           >
-            ★ Nouveau !
+            Nouveau !
           </span>
         }
       </div>
@@ -215,6 +252,7 @@ export class TcgCardComponent {
   readonly isHovered = signal<boolean>(false);
 
   readonly rarityMeta = computed(() => RARITY_META[this.rarity()]);
+  readonly style = computed(() => RARITY_STYLE[this.rarity()]);
   readonly wingMeta = computed(() => WING_META[this.card().wing]);
   readonly formattedNumber = computed(() => String(this.card().number).padStart(3, '0'));
 
@@ -233,6 +271,11 @@ export class TcgCardComponent {
 
   readonly hasStars = computed(() => this.rarity() === 'legendaire');
 
+  styleOf(rarity: CardRarity) {
+    return RARITY_STYLE[rarity];
+  }
+
+  /** Conservé pour compatibilité avec le reste du code. */
   getRarityMeta(rarity: CardRarity) {
     return RARITY_META[rarity];
   }

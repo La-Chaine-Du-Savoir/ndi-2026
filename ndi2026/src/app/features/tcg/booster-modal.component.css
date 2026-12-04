@@ -1,17 +1,18 @@
+/* Le paquet garde son look "objet" dans les deux modes : un sachet nuit → océan */
 .booster-pack {
-  background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 45%, #0c4a6e 100%);
+  background: linear-gradient(160deg, #03045f 0%, #0a1a7a 50%, #0078b8 100%);
   box-shadow:
-    0 24px 50px -12px rgba(0, 0, 0, 0.75),
-    0 0 36px rgba(0, 182, 218, 0.22);
+    0 24px 50px -16px rgba(3, 4, 95, 0.8),
+    6px 6px 0 0 rgba(0, 182, 218, 0.35);
 }
 
 .booster-foil-sheen {
   background: linear-gradient(
     120deg,
     transparent 20%,
-    rgba(147, 225, 240, 0.14) 38%,
-    rgba(255, 255, 255, 0.25) 50%,
-    rgba(192, 132, 252, 0.18) 62%,
+    rgba(147, 225, 240, 0.12) 38%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(0, 182, 218, 0.16) 62%,
     transparent 80%
   );
 }
@@ -19,8 +20,8 @@
 .booster-crimp {
   background-image: repeating-linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.14) 0px,
-    rgba(255, 255, 255, 0.14) 2px,
+    rgba(206, 241, 249, 0.18) 0px,
+    rgba(206, 241, 249, 0.18) 2px,
     transparent 2px,
     transparent 6px
   );

@@ -16,26 +16,24 @@ import { TcgCardComponent } from './tcg-card.component';
         role="dialog"
         aria-modal="true"
         aria-labelledby="booster-modal-title"
-        class="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/90 p-4 backdrop-blur-md"
+        class="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-abyss/90 p-4 backdrop-blur-sm lore:bg-mist/90"
         (click)="tcgService.closeBooster()"
       >
         <div
-          class="my-auto w-full max-w-5xl rounded-2xl border border-slate-700/80 bg-slate-900 p-5 shadow-2xl sm:p-8"
+          class="my-auto w-full max-w-5xl border-2 border-mist/20 bg-abyss p-5 text-mist sm:p-8 lore:border-abyss lore:bg-white lore:text-abyss"
           (click)="$event.stopPropagation()"
         >
-          <!-- En-tête commun -->
+          <!-- En-tête -->
           <div
-            class="mb-6 flex flex-col gap-4 border-b border-slate-800 pb-4 sm:flex-row sm:items-center sm:justify-between"
+            class="mb-8 flex flex-col gap-4 border-b border-mist/15 pb-5 sm:flex-row sm:items-end sm:justify-between lore:border-abyss/15"
           >
             <div>
-              <span
-                class="font-mono text-xs font-semibold uppercase tracking-widest text-amber-300"
-              >
+              <span class="font-mono text-xs uppercase tracking-[0.2em] text-lagoon lore:text-stamp">
                 Ouverture de booster · {{ cards.length }} cartes
               </span>
               <h2
                 id="booster-modal-title"
-                class="mt-1 font-display text-2xl font-bold text-white sm:text-3xl"
+                class="mt-2 font-display text-3xl font-black text-white sm:text-4xl lore:font-mono lore:font-semibold lore:text-abyss"
               >
                 @switch (tcgService.boosterStage()) {
                   @case ('sealed') {
@@ -51,47 +49,46 @@ import { TcgCardComponent } from './tcg-card.component';
               </h2>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3 font-mono text-xs font-semibold uppercase tracking-wider">
               @if (tcgService.boosterStage() === 'stepping') {
                 <button
                   type="button"
                   (click)="tcgService.skipToBoosterSummary()"
-                  class="rounded-xl border border-amber-400/50 bg-amber-500/15 px-4 py-2 text-sm font-semibold text-amber-200 transition-colors hover:bg-amber-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                  class="bg-mist px-4 py-2 text-abyss transition-colors hover:bg-foam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon lore:bg-abyss lore:text-mist lore:hover:bg-ocean"
                 >
-                  Voir les 4 cartes
+                  Voir les {{ cards.length }} cartes
                 </button>
               }
               <button
                 type="button"
                 (click)="tcgService.closeBooster()"
-                class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-700 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
+                class="border-2 border-mist/40 px-4 py-1.5 text-mist transition-colors hover:border-mist hover:bg-mist hover:text-abyss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon lore:border-abyss/40 lore:text-abyss lore:hover:border-abyss lore:hover:bg-abyss lore:hover:text-mist"
               >
                 Fermer
               </button>
             </div>
           </div>
 
-          <!-- ÉTAPE 1 : Paquet scellé à déchirer avec la souris -->
+          <!-- ÉTAPE 1 : paquet scellé à déchirer -->
           @if (tcgService.boosterStage() === 'sealed') {
             <div class="flex flex-col items-center py-4">
-              <p class="mb-6 text-center text-sm text-slate-300">
-                Maintenez le clic gauche et
-                <strong class="text-white">glissez la souris</strong> sur la bande du haut pour
+              <p class="mb-8 text-center font-mono text-sm text-mist/75 lore:text-abyss/75">
+                Maintenez le clic et <strong class="text-white lore:text-abyss">glissez</strong> sur la bande du haut pour
                 déchirer le booster.
               </p>
 
-              <!-- Paquet de booster stylisé -->
+              <!-- Paquet -->
               <div
-                class="booster-pack relative flex w-72 select-none flex-col justify-between overflow-hidden rounded-2xl border-2 border-cyan-300/40 sm:w-80"
+                class="booster-pack relative flex w-72 select-none flex-col justify-between overflow-hidden border-2 border-lagoon/60 sm:w-80"
                 [style.transform]="'scale(' + (1 + tearProgress() * 0.0005) + ')'"
               >
                 <div class="booster-foil-sheen pointer-events-none absolute inset-0"></div>
 
-                <!-- Zone supérieure à déchirer à la souris -->
+                <!-- Bande à déchirer -->
                 <div
                   role="slider"
                   tabindex="0"
-                  aria-label="Zone à glisser avec la souris pour déchirer le booster"
+                  aria-label="Zone à glisser pour déchirer le booster. Entrée pour l'ouvrir directement."
                   [attr.aria-valuemin]="0"
                   [attr.aria-valuemax]="100"
                   [attr.aria-valuenow]="tearProgress()"
@@ -101,72 +98,45 @@ import { TcgCardComponent } from './tcg-card.component';
                   (pointercancel)="onTearPointerUp($event)"
                   (keydown.enter)="completeTear()"
                   (keydown.space)="completeTear()"
-                  class="relative z-20 cursor-grab touch-none border-b-2 border-dashed border-amber-300/80 bg-slate-950/60 transition-transform duration-150 active:cursor-grabbing"
-                  [style.transform]="
-                    'translateY(' +
-                    -(tearProgress() * 0.14) +
-                    'px) rotate(' +
-                    -(tearProgress() * 0.04) +
-                    'deg)'
-                  "
+                  class="relative z-20 cursor-grab touch-none border-b-2 border-dashed border-foam/80 bg-abyss/70 transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon active:cursor-grabbing"
+                  [style.transform]="'translateY(' + -(tearProgress() * 0.14) + 'px) rotate(' + -(tearProgress() * 0.04) + 'deg)'"
                 >
                   <div class="booster-crimp h-3 w-full opacity-70"></div>
-                  <div class="relative flex items-center justify-between px-4 py-3.5">
-                    <span
-                      class="font-mono text-xs font-bold uppercase tracking-wider text-amber-300"
-                    >
-                      ✂ Glisser ici
-                    </span>
-                    <span class="font-mono text-xs font-semibold text-cyan-200">
-                      {{ tearProgress() }}%
-                    </span>
+                  <div class="relative flex items-center justify-between px-4 py-3.5 font-mono text-xs font-semibold uppercase tracking-wider">
+                    <span class="text-foam">✂ Glisser ici</span>
+                    <span class="text-mist/70">{{ tearProgress() }}%</span>
                   </div>
-
-                  <!-- Lueur de déchirure qui progresse -->
                   <div
                     aria-hidden="true"
-                    class="pointer-events-none absolute bottom-0 left-0 h-1 bg-gradient-to-r from-amber-300 via-white to-cyan-300 shadow-[0_0_12px_rgba(251,191,36,0.9)] transition-[width] duration-75"
+                    class="pointer-events-none absolute bottom-0 left-0 h-1 bg-gradient-to-r from-lagoon via-white to-foam transition-[width] duration-75"
                     [style.width.%]="tearProgress()"
                   ></div>
                 </div>
 
-                <!-- Corps du booster -->
+                <!-- Corps du paquet -->
                 <div class="relative z-10 flex flex-col items-center px-6 py-12 text-center">
-                  <span
-                    class="rounded-full border border-cyan-300/40 bg-cyan-400/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-widest text-cyan-200"
-                  >
-                    Musée 2046 · Édition 1
-                  </span>
+                  <span class="font-mono text-[11px] uppercase tracking-[0.25em] text-foam">Musée 2046 · Édition 1</span>
 
-                  <div
-                    class="my-6 flex h-24 w-24 items-center justify-center rounded-2xl border-2 border-amber-300/60 bg-slate-950/60 shadow-inner"
-                  >
-                    <span class="font-display text-4xl font-black text-amber-300">TCG</span>
+                  <div class="my-7 flex h-24 w-24 items-center justify-center border-2 border-mist/70">
+                    <span class="font-display text-4xl font-black text-white">TCG</span>
                   </div>
 
-                  <h3 class="font-display text-2xl font-black tracking-tight text-white">
-                    Booster Scellé
-                  </h3>
-                  <p class="mt-2 font-mono text-xs text-slate-300">
-                    4 cartes · 1 Rare+ garantie au fond
-                  </p>
+                  <h3 class="font-display text-2xl font-black tracking-tight text-white">Booster scellé</h3>
+                  <p class="mt-2 font-mono text-xs text-mist/70">{{ cards.length }} cartes · 1 Rare+ garantie au fond</p>
                 </div>
 
                 <div class="booster-crimp relative z-10 h-3 w-full opacity-70"></div>
               </div>
 
-              <!-- Barre de progression visuelle + fallback clic/clavier discret -->
-              <div class="mt-6 flex flex-col items-center gap-3">
-                <div class="h-2 w-56 overflow-hidden rounded-full bg-slate-800">
-                  <div
-                    class="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-300 transition-[width] duration-75"
-                    [style.width.%]="tearProgress()"
-                  ></div>
+              <!-- Progression + ouverture sans glisser -->
+              <div class="mt-8 flex flex-col items-center gap-3">
+                <div class="h-1.5 w-56 bg-mist/15 lore:bg-abyss/15">
+                  <div class="h-full bg-lagoon transition-[width] duration-75 lore:bg-stamp" [style.width.%]="tearProgress()"></div>
                 </div>
                 <button
                   type="button"
                   (click)="completeTear()"
-                  class="font-mono text-xs text-slate-400 underline decoration-slate-600 underline-offset-4 transition-colors hover:text-slate-200"
+                  class="font-mono text-xs text-mist/60 underline decoration-mist/30 underline-offset-4 transition-colors hover:text-mist lore:text-abyss/60 lore:decoration-abyss/30 lore:hover:text-abyss"
                 >
                   Ou ouvrir directement (clavier / sans glisser)
                 </button>
@@ -174,38 +144,36 @@ import { TcgCardComponent } from './tcg-card.component';
             </div>
           }
 
-          <!-- ÉTAPE 2 : Cartes une à une déjà retournées, clic pour avancer -->
+          <!-- ÉTAPE 2 : cartes une à une -->
           @if (tcgService.boosterStage() === 'stepping') {
             @if (tcgService.currentBoosterCard(); as current) {
               <div class="flex flex-col items-center py-2">
-                <!-- Indicateur de progression des 4 cartes -->
-                <div class="mb-6 flex items-center gap-2" aria-label="Progression dans le paquet">
+                <div class="mb-8 flex items-center gap-2" aria-label="Progression dans le paquet">
                   @for (slot of cards; track $index) {
                     <span
-                      class="h-2 rounded-full transition-all"
+                      class="h-1.5 transition-all"
                       [class]="
                         $index === tcgService.boosterCardIndex()
-                          ? 'w-8 bg-amber-400'
+                          ? 'w-8 bg-lagoon lore:bg-stamp'
                           : $index < tcgService.boosterCardIndex()
-                            ? 'w-4 bg-lagoon'
-                            : 'w-4 bg-slate-700'
+                            ? 'w-4 bg-mist/60 lore:bg-abyss/60'
+                            : 'w-4 bg-mist/15 lore:bg-abyss/15'
                       "
                     ></span>
                   }
                 </div>
 
-                <!-- Pile visuelle : cartes restantes derrière + carte active devant -->
                 <div class="relative w-full max-w-xs pb-3">
                   @if (remainingCardsCount() >= 2) {
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-x-4 bottom-0 top-4 translate-y-2 rounded-2xl border border-slate-700 bg-slate-800/80"
+                      class="pointer-events-none absolute inset-x-4 bottom-0 top-4 translate-y-2 border-2 border-mist/15 bg-night lore:border-abyss/15 lore:bg-mist"
                     ></div>
                   }
                   @if (remainingCardsCount() >= 1) {
                     <div
                       aria-hidden="true"
-                      class="pointer-events-none absolute inset-x-2 bottom-1 top-2 translate-y-1 rounded-2xl border border-slate-600 bg-slate-800/95"
+                      class="pointer-events-none absolute inset-x-2 bottom-1 top-2 translate-y-1 border-2 border-mist/25 bg-night lore:border-abyss/25 lore:bg-mist"
                     ></div>
                   }
 
@@ -223,25 +191,22 @@ import { TcgCardComponent } from './tcg-card.component';
                   }
                 </div>
 
-                <p
-                  class="mt-6 text-center font-mono text-xs uppercase tracking-wider text-slate-300"
-                >
+                <p class="mt-8 text-center font-mono text-xs uppercase tracking-wider text-mist/60 lore:text-abyss/60">
                   @if (remainingCardsCount() > 0) {
-                    Cliquez sur la carte pour passer à la suivante ({{
-                      remainingCardsCount()
-                    }}
-                    restante{{ remainingCardsCount() > 1 ? 's' : '' }})
+                    Cliquez sur la carte pour passer à la suivante ({{ remainingCardsCount() }} restante{{
+                      remainingCardsCount() > 1 ? 's' : ''
+                    }})
                   } @else {
-                    Dernière carte du paquet (la plus rare) ! Cliquez dessus pour le récapitulatif
+                    Dernière carte, la plus rare ! Cliquez dessus pour le récapitulatif
                   }
                 </p>
               </div>
             }
           }
 
-          <!-- ÉTAPE 3 : Récapitulatif des 4 cartes -->
+          <!-- ÉTAPE 3 : récapitulatif -->
           @if (tcgService.boosterStage() === 'summary') {
-            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
               @for (slot of cards; track $index) {
                 <app-tcg-card
                   [card]="slot.card"
@@ -254,7 +219,7 @@ import { TcgCardComponent } from './tcg-card.component';
             </div>
 
             <div
-              class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4 text-sm text-slate-300"
+              class="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-mist/15 pt-5 font-mono text-sm text-mist/70 lore:border-abyss/15 lore:text-abyss/70"
             >
               <p>Toutes les cartes ont été ajoutées à votre collection.</p>
 
@@ -262,9 +227,11 @@ import { TcgCardComponent } from './tcg-card.component';
                 <button
                   type="button"
                   (click)="onOpenAnotherBooster()"
-                  class="rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                  class="bg-mist px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-abyss transition-colors hover:bg-foam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon lore:bg-abyss lore:text-mist lore:hover:bg-ocean"
                 >
-                  Ouvrir un autre booster ({{ tcgService.boostersAvailable() }} restant)
+                  Ouvrir un autre booster ({{ tcgService.boostersAvailable() }} restant{{
+                    tcgService.boostersAvailable() > 1 ? 's' : ''
+                  }})
                 </button>
               }
             </div>

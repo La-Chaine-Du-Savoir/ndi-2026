@@ -10,7 +10,7 @@ import {
 import { MuseumService } from '../../services/museum.service';
 import { OwnedCardStack, TcgService } from '../../services/tcg.service';
 import { BoosterModalComponent } from './booster-modal.component';
-import { TcgCardComponent, TcgCardSelection } from './tcg-card.component';
+import { RARITY_STYLE, TcgCardComponent, TcgCardSelection } from './tcg-card.component';
 
 type CollectionViewMode = 'owned' | 'album';
 
@@ -39,6 +39,9 @@ export class TcgComponent {
   readonly selectedRarity = signal<CardRarity | 'all'>('all');
   readonly inspectedSelection = signal<TcgCardSelection | null>(null);
   readonly openedPackStack = signal<OwnedCardStack | null>(null);
+
+  /** Couleurs de rareté partagées avec les cartes (pastilles des filtres). */
+  readonly rarityStyle = RARITY_STYLE;
 
   readonly wingOptions: { id: CardWing | 'all'; label: string }[] = [
     { id: 'all', label: 'Toutes les ailes' },
