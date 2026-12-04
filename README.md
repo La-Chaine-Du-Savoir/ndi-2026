@@ -27,6 +27,7 @@ Le site propose deux lectures de la même histoire :
 | **CGI** — Fonctionnalité inspirée du casino | `/tcg` + jetons gagnés sur tout le site | [Défi CGI — Casino](#défi-cgi--casino) |
 | **CESI Arras** — Faire revenir une mascotte d’antan | Pingu, présent sur toutes les pages | [Défi CESI — Mascotte](#défi-cesi--mascotte) |
 | **DO IT Montpellier** — Le dRAMe de la pénurie | `Dockerfile` | [Défi DO IT — Image Docker](#défi-do-it--image-docker) |
+| **Niort Tech** — Votre application a un site. Donnez-lui un terminal. | `curl -sL` sur l’URL du site | [Défi Niort Tech — Version Terminal (`curl`)](#défi-niort-tech--version-terminal-curl) |
 
 ---
 
@@ -201,6 +202,70 @@ docker build --build-arg ASSETS_DIR=assets -t ndi-2026:latest .
 6. **100 % autonome sans Internet** : aucun asset, modèle 3D, image ou script n’est chargé depuis Internet au runtime — tout est servi localement depuis `/server` (seules les polices Google Fonts dans `index.html` basculent proprement sur les polices système si le réseau est coupé).
 
 > **Concernant le bonus `P = NP` :** trivialement vrai pour $N = 1$ ou $P = 0$. Pour le cas général, Antoine a promis de publier sa démonstration en 2046 ; en attendant, on a déjà sauvé la RAM du stagiaire (~6,7 MiB).
+
+---
+
+## Défi Niort Tech — Version Terminal (`curl`)
+
+Objectif : à la **même adresse** que le site web, un navigateur reçoit l’application Angular, tandis que `curl` reçoit une **interface terminal UTF-8 mise en page sur 80 colonnes** (`text/plain; charset=utf-8`), sans aucune balise HTML, partageant les mêmes données et le même état.
+
+### Commande officielle (accueil)
+
+```bash
+curl -sL --max-time 10 https://ndi-2026-default-la-chaine-du-savoir.ndi.doit-mtp.fr/
+```
+
+### Les 3 commandes conseillées au jury (dans l’ordre)
+
+1. **Explorer la frise du Musée 2046** *(parcours + double lecture officielle / Archives déclassifiées)* :
+   ```bash
+   curl -sL --max-time 10 "https://ndi-2026-default-la-chaine-du-savoir.ndi.doit-mtp.fr/frise?aile=reliques&lore=1"
+   ```
+2. **Ajouter un « J’aime » partagé en direct entre le terminal et le site web** *(interaction bidirectionnelle)* :
+   ```bash
+   curl -sL --max-time 10 -X POST https://ndi-2026-default-la-chaine-du-savoir.ndi.doit-mtp.fr/likes
+   ```
+   *(L’incrément est immédiatement visible sur le bouton « J’aime » de la barre de navigation Angular via `/api/likes`, ainsi que sur `GET /likes` et `GET /stats`.)*
+3. **Lancer le voyage éclair animé `2006 → 2046`** *(panache, streaming HTTP chunked en moins de 3 s)* :
+   ```bash
+   curl -sLN --max-time 10 https://ndi-2026-default-la-chaine-du-savoir.ndi.doit-mtp.fr/demo
+   ```
+
+> **Option sans couleur :** ajoutez `?ansi=0` (ou `?no-color=1`) sur n’importe quelle route pour obtenir un rendu texte brut sans séquences ANSI.
+
+### Tous les écrans disponibles
+
+| Commande | Écran | Description |
+|---|---|---|
+| `GET /` | Accueil | Logo ASCII `NDI 2026`, présentation du Musée 2046, liste des commandes et compteurs en direct |
+| `GET /frise` | Frise chronologique | Les **27 pièces** du musée (`2005 → 2046`) en frise verticale, filtrables par `?aile=reliques\|tech\|ecologie\|spatial` et basculables en mode Archives avec `?lore=1` |
+| `GET /frise/:id` | Cartel détaillé | Fiche complète d’une année (ex. `/frise/2006` ou `/frise/2046?lore=1`) avec navigation pièce précédente / suivante |
+| `GET /likes` | Compteur partagé | Affiche le nombre de likes synchronisé entre le terminal et le frontend Angular |
+| `POST /likes` | Action (+1 like) | Incrémente le compteur partagé (visible immédiatement côté web et côté terminal) |
+| `GET /stats` | Statistiques live | Likes, requêtes terminal vs navigateur, et répartition graphique par aile |
+| `GET /about` | À propos | Résumé et tableau de l’architecture frugale |
+| `GET /demo` | Animation ANSI | Streaming progressif `Transfer-Encoding: chunked` (< 3 s, barres de progression `2006 → 2046`) |
+
+### Réponse aux 4 paliers du barème
+
+| Palier | Mise en œuvre |
+|---|---|
+| **1. L’accueil** *(éliminatoire)* | `GET /` répond en `text/plain; charset=utf-8` (zéro HTML) avec le nom de l’application, son propos en quelques lignes et la liste complète des commandes prêtes à lancer. |
+| **2. Le parcours** | 7 écrans dédiés (`/`, `/frise`, `/frise/:id`, `/likes`, `/stats`, `/about`, `/demo`) nourris par le vrai contenu du Musée 2046 (les 27 événements, 4 ailes, mode officiel et mode Archives `?lore=1`, navigation guidée en bas de chaque écran). |
+| **3. L’interaction** | `POST /likes` modifie un état atomique partagé (`AtomicU64`, persisté sur disque si `/data` ou `LIKES_FILE` est configuré). L’effet est visible instantanément côté terminal (`GET /likes`, `GET /stats`, pied de page de `/`) **et** côté web via le bouton « J’aime » de la navbar Angular (`GET`/`POST /api/likes`). |
+| **4. Le panache** | Moteur TUI maison ([`server/src/tui.rs`](./server/src/tui.rs)) : logo ASCII, couleurs ANSI, cadres Unicode (`╔═╗`, `╭─╮`), frise verticale connectée avec barres de censure (`▓▓▓▓`) en mode officiel / dossiers déclassifiés en mode `?lore=1`, tableaux alignés, barres de progression et streaming animé `< 3 s` sur `/demo` (avec écran fixe parfaitement lisible en capture statique). |
+| **Lien sujet national** | Même application, mêmes 27 pièces du Musée 2046 (`2005 → 2046`) et même mécanique « Lever la censure » que la version navigateur. |
+
+### Démarche technique
+
+- **Un seul serveur, deux interfaces** : plutôt que de monter un second service, le serveur HTTP Rust sans dépendance ([`server/`](./server)) qui embarque la SPA Angular gère aussi la négociation de contenu côté serveur.
+- **Détection du client ([`server/src/detect.rs`](./server/src/detect.rs))** : combine `User-Agent` (`curl`, `wget`, `httpie`, `powershell`, `libcurl`, `lynx`, `w3m`, …) et `Accept` (absence de `text/html` / `application/xhtml+xml`), avec surcharge optionnelle `?format=text` / `?format=html` pour tester depuis un navigateur. L’en-tête `Vary: User-Agent, Accept, Accept-Encoding` est posé sur la réponse HTML.
+- **Séparation données / affichage** : les 27 événements du musée sont centralisés dans [`server/src/museum.rs`](./server/src/museum.rs) (miroir de `museum.data.ts`), l’état partagé dans [`server/src/state.rs`](./server/src/state.rs), les écrans dans [`server/src/screens.rs`](./server/src/screens.rs) et le rendu 80 colonnes dans [`server/src/tui.rs`](./server/src/tui.rs).
+- **Contraintes vérifiées automatiquement à chaque build** : `cargo test --release` (exécuté pendant le build Docker) teste tous les écrans statiques et garantit :
+  - `Content-Type: text/plain; charset=utf-8` et UTF-8 valide,
+  - **zéro balise HTML** (`<html`, `<!doctype`, `<div`),
+  - **largeur visuelle ≤ 80 colonnes** sur chaque ligne (mesurée après retrait des séquences ANSI),
+  - aucune authentification et temps de réponse largement inférieur à 10 secondes (y compris l’animation `/demo` qui se termine en ~2 secondes).
 
 ---
 
