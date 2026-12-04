@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TcgComponent } from './tcg.component';
 import { TcgService } from '../../services/tcg.service';
 
@@ -7,6 +8,7 @@ describe('TcgComponent', () => {
     window.localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [TcgComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
   });
 
@@ -18,7 +20,8 @@ describe('TcgComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Cartes à Collectionner');
-    expect(compiled.textContent).toContain('+1 Booster (Bouton temporaire)');
+    expect(compiled.textContent).toContain('Ouvrir le booster offert');
+    expect(compiled.textContent).toContain('Les chances du casino');
     expect(compiled.textContent).toContain('2 raretés');
 
     const cardComponents = compiled.querySelectorAll('app-tcg-card');

@@ -27,8 +27,8 @@ export interface LevelConfig {
 
 export const LEVEL_CONFIG: Record<PinguLevel, LevelConfig> = {
   0: { tickMs: 20000, idleMs: 0, chatter: 0, wander: 0, climb: 0, steal: 0 },
-  1: { tickMs: 14000, idleMs: 60000, chatter: 0.25, wander: 0.35, climb: 0.25, steal: 0 },
-  2: { tickMs: 8000, idleMs: 30000, chatter: 0.4, wander: 0.2, climb: 0.25, steal: 0.15 },
+  1: { tickMs: 14000, idleMs: 25000, chatter: 0.25, wander: 0.35, climb: 0.25, steal: 0 },
+  2: { tickMs: 8000, idleMs: 18000, chatter: 0.4, wander: 0.2, climb: 0.25, steal: 0.15 },
   3: { tickMs: 3500, idleMs: 10000, chatter: 0.55, wander: 0.1, climb: 0.15, steal: 0.2 },
 };
 

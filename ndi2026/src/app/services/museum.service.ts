@@ -1,10 +1,13 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { MUSEUM_EXHIBITS, MuseumWing } from '../data/museum.data';
+import { ChipsService } from './chips.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class MuseumService {
+  private readonly chips = inject(ChipsService);
+
   readonly loreMode = signal<boolean>(false);
   readonly selectedWing = signal<MuseumWing>('all');
   readonly warningModalOpen = signal<boolean>(false);
@@ -40,6 +43,7 @@ export class MuseumService {
   confirmLoreMode(): void {
     this.hasAcceptedWarning.set(true);
     this.loreMode.set(true);
+    this.chips.earnOnce('lore:first', 3, 'archives secrètes ouvertes');
     this.warningModalOpen.set(false);
   }
 

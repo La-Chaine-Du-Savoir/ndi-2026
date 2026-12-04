@@ -1,5 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { BOOSTER_COST, ChipsService } from '../../services/chips.service';
 import { MuseumService } from '../../services/museum.service';
+import { openOrBuyBooster } from './booster-shop';
 import { TcgService } from '../../services/tcg.service';
 import { TcgCardComponent } from './tcg-card.component';
 
@@ -223,15 +225,17 @@ import { TcgCardComponent } from './tcg-card.component';
             >
               <p>Toutes les cartes ont été ajoutées à votre collection.</p>
 
-              @if (tcgService.boostersAvailable() > 0) {
+              @if (tcgService.boostersAvailable() > 0 || chips.balance() >= boosterCost) {
                 <button
                   type="button"
                   (click)="onOpenAnotherBooster()"
                   class="bg-mist px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-abyss transition-colors hover:bg-foam focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon lore:bg-abyss lore:text-mist lore:hover:bg-ocean"
                 >
-                  Ouvrir un autre booster ({{ tcgService.boostersAvailable() }} restant{{
-                    tcgService.boostersAvailable() > 1 ? 's' : ''
-                  }})
+                  @if (tcgService.boostersAvailable() > 0) {
+                    Ouvrir le booster offert suivant
+                  } @else {
+                    Rejouer · {{ boosterCost }} jetons ({{ chips.balance() }} en poche)
+                  }
                 </button>
               }
             </div>
@@ -244,6 +248,8 @@ import { TcgCardComponent } from './tcg-card.component';
 export class BoosterModalComponent {
   readonly tcgService = inject(TcgService);
   readonly museumService = inject(MuseumService);
+  readonly chips = inject(ChipsService);
+  readonly boosterCost = BOOSTER_COST;
 
   readonly tearProgress = signal<number>(0);
 
@@ -300,7 +306,7 @@ export class BoosterModalComponent {
 
   onOpenAnotherBooster(): void {
     this.tearProgress.set(0);
-    this.tcgService.openBooster();
+    openOrBuyBooster(this.tcgService, this.chips);
   }
 
   onEscape(): void {

@@ -5,6 +5,9 @@ import { assetUrl } from '../../utils/assets';
 
 const ACTOR_SCALE = 1.5; // taille d'Antoine (1 = taille du fichier .glb)
 
+/** Image affichée dans le cadre du piédestal n (1 → assets/canvas/001.webp) */
+const frameImageUrl = (n: number) => `assets/canvas/${String(n).padStart(3, '0')}.webp`;
+
 const DIRECTIONAL_LIGHTS: { position: [number, number, number]; intensity: number }[] = [
   { position: [0, 20, 0], intensity: 2.5 }, // dessus
   { position: [0, 8, 15], intensity: 1.5 }, // devant
@@ -44,7 +47,9 @@ export function createMainScene(scene: Scene): { actor: Actor; museum: Museum } 
 
   const museum = new Museum(); // ajoute aussi deux lumières par salle
   scene.add(museum);
-  void museum.loadPedestals(assetUrl('models/Piedestal.glb')); // remplace les socles de secours
+  void museum.loadPedestals('assets/models/Piedestal.glb'); // remplace les socles de secours
+  void museum.loadFrames('assets/models/Cadre.glb', frameImageUrl); // cadres + images au-dessus des piédestaux
+
   for (const { exhibitId, url, options } of EXHIBIT_MODELS) {
     void museum.loadExhibitModel(exhibitId, url, options);
   }
