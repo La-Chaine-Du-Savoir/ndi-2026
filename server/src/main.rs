@@ -1,5 +1,6 @@
 mod detect;
 mod http;
+mod museum;
 mod router;
 mod screens;
 mod state;
@@ -82,6 +83,13 @@ fn handle_connection(mut stream: TcpStream, state: &SharedState, curl_router: &C
     };
     let head_only = req.method == "HEAD";
 
+    // 0. Healthcheck probes (/health, /healthz) without polluting web/curl hit counters
+    if (req.method == "GET" || head_only) && (req.path == "/health" || req.path == "/healthz") {
+        let resp = Response::json(200, "OK", "{\"status\":\"ok\"}");
+        let _ = resp.write_to(&mut stream, head_only);
+        return;
+    }
+
     // 1. Shared JSON API for Angular frontend (and external tools)
     if req.path.starts_with("/api/") || req.path == "/api" {
         let resp = handle_api(&req, state);
@@ -144,27 +152,6 @@ fn handle_api(req: &Request, state: &SharedState) -> Response {
             "OK",
             format!("{{\"likes\":{}}}", state.increment_likes()),
         ),
-        ("POST", path) if path.starts_with("/api/quiz/") => {
-            let id_str = path.trim_start_matches("/api/quiz/");
-            let Ok(id) = id_str.parse::<u32>() else {
-                return Response::json(400, "Bad Request", "{\"error\":\"invalid question id\"}");
-            };
-            let fields = req.form_fields();
-            let choice = fields
-                .get("reponse")
-                .or_else(|| fields.get("answer"))
-                .or_else(|| fields.get("choice"))
-                .map(String::as_str)
-                .unwrap_or("");
-            match state.submit_answer(id, choice, "web") {
-                Ok(_) => Response::json(200, "OK", state.to_json()),
-                Err(msg) => Response::json(
-                    400,
-                    "Bad Request",
-                    format!("{{\"error\":{}}}", http::json_escape(&msg)),
-                ),
-            }
-        }
         _ => Response::json(404, "Not Found", "{\"error\":\"not found\"}"),
     }
 }

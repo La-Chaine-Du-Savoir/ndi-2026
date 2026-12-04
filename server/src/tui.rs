@@ -316,6 +316,46 @@ impl Tui {
         self
     }
 
+    pub fn timeline_entry(
+        &mut self,
+        date: &str,
+        wing_label: &str,
+        title: &str,
+        body: &str,
+        note: Option<&str>,
+        lore_mode: bool,
+        has_next: bool,
+    ) -> &mut Self {
+        let accent = if lore_mode { self.p.red } else { self.p.cyan };
+        let header = format!(
+            "  {accent}◆{} {}{accent}{date}{}  {}[{wing_label}]{}",
+            self.p.reset, self.p.bold, self.p.reset, self.p.dim, self.p.reset
+        );
+        self.lines.push(truncate_visible(&header, MAX_COLS));
+
+        let content_w = MAX_COLS - 4; // "  │ " = 4 cols
+        let rail = format!("  {}│{} ", self.p.dim, self.p.reset);
+
+        for line in wrap_plain(title, content_w) {
+            self.lines
+                .push(format!("{rail}{}{line}{}", self.p.bold, self.p.reset));
+        }
+        for line in wrap_plain(body, content_w) {
+            self.lines.push(format!("{rail}{line}"));
+        }
+        if let Some(tag) = note {
+            let tag_color = if lore_mode { self.p.red } else { self.p.dim };
+            for line in wrap_plain(tag, content_w) {
+                self.lines
+                    .push(format!("{rail}{tag_color}{line}{}", self.p.reset));
+            }
+        }
+        if has_next {
+            self.lines.push(format!("  {}│{}", self.p.dim, self.p.reset));
+        }
+        self
+    }
+
     pub fn commands(&mut self, items: &[(String, String)]) -> &mut Self {
         let mut lines = Vec::new();
         for (cmd, desc) in items {
@@ -618,9 +658,9 @@ mod tests {
             ])
             .table(
                 &["Route", "Methode", "Description detaillee de la commande"],
-                &[vec!["/quiz/1".into(), "POST".into(), "Soumet une reponse et met a jour l'etat partage web + terminal".into()]],
+                &[vec!["/frise/2006".into(), "GET".into(), "Affiche le cartel complet de la piece 2006 dans la frise".into()]],
             )
-            .progress_bar("Question 1", 7, 10)
+            .progress_bar("Reliques & Lepine", 7, 10)
             .alert(AlertKind::Success, "Action enregistree avec succes cote serveur et visible sur le web !")
             .footer("NDI 2026");
 

@@ -1,4 +1,5 @@
 use crate::http::{begin_chunked_text, end_chunked, write_chunk, Response};
+use crate::museum::{find_exhibit_index, Exhibit, Wing, EXHIBITS};
 use crate::router::{CurlRouter, RouteContext, ScreenResult};
 use crate::tui::{AlertKind, Tui};
 use std::thread;
@@ -12,8 +13,7 @@ const ASCII_LOGO: &[&str] = &[
     r"|_| \_|____/___| |_____|\___/_____|\___/ ",
 ];
 
-/// Registers every curl screen (Palier 1: /, Palier 2: parcours, Palier 3: POST, Palier 4: anim).
-/// Add new routes here in mirror of your Angular `app.routes.ts`.
+/// Registers every curl screen in mirror of the Angular application.
 pub fn build_router() -> CurlRouter {
     let mut router = CurlRouter::new();
     router
@@ -26,31 +26,17 @@ pub fn build_router() -> CurlRouter {
         )
         .add(
             "GET",
-            "/about",
-            "curl -sL {base}/about",
-            "A propos du projet et de l'architecture",
-            about_screen,
+            "/frise",
+            "curl -sL {base}/frise",
+            "Frise chronologique 2005 -> 2046 (?aile=tech&lore=1)",
+            frise_screen,
         )
         .add(
             "GET",
-            "/quiz",
-            "curl -sL {base}/quiz",
-            "Parcourir le quiz interactif",
-            quiz_list_screen,
-        )
-        .add(
-            "GET",
-            "/quiz/:id",
-            "curl -sL {base}/quiz/1",
-            "Afficher une question precise (1 a 3)",
-            quiz_detail_screen,
-        )
-        .add(
-            "POST",
-            "/quiz/:id",
-            "curl -sL -d \"reponse=b\" {base}/quiz/1",
-            "Voter sur une question (visible web + terminal)",
-            quiz_vote_screen,
+            "/frise/:id",
+            "curl -sL {base}/frise/2006",
+            "Cartel detaille d'une annee (ou dossier ?lore=1)",
+            frise_detail_screen,
         )
         .add(
             "GET",
@@ -75,12 +61,34 @@ pub fn build_router() -> CurlRouter {
         )
         .add(
             "GET",
+            "/about",
+            "curl -sL {base}/about",
+            "A propos du projet et de l'architecture",
+            about_screen,
+        )
+        .add(
+            "GET",
             "/demo",
             "curl -sLN {base}/demo",
             "Animation terminal ANSI (< 3s, option -N)",
             demo_anim_screen,
         );
     router
+}
+
+fn is_lore_mode(ctx: &RouteContext<'_>) -> bool {
+    if let Some(v) = ctx.req.query_param("lore") {
+        let lower = v.trim().to_ascii_lowercase();
+        return matches!(lower.as_str(), "" | "1" | "true" | "yes" | "oui");
+    }
+    if let Some(v) = ctx.req.query_param("mode") {
+        return v.trim().eq_ignore_ascii_case("lore")
+            || v.trim().eq_ignore_ascii_case("archives");
+    }
+    if let Some(v) = ctx.req.query_param("censure") {
+        return matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off");
+    }
+    false
 }
 
 fn home_screen(ctx: &RouteContext<'_>) -> ScreenResult {
@@ -92,9 +100,13 @@ fn home_screen(ctx: &RouteContext<'_>) -> ScreenResult {
         .box_section(
             "Bienvenue dans le terminal",
             &[
-                "Cette application repond en Angular dans un navigateur et en texte".into(),
-                "mis en page sur 80 colonnes lorsqu'elle est appelee avec curl.".into(),
-                "Les donnees et likes sont partages en direct entre les deux modes.".into(),
+                "De retour d'un voyage eclair en 2046, cette application repond en".into(),
+                "Angular dans un navigateur et en texte 80 colonnes dans curl.".into(),
+                format!(
+                    "Explorez les {} pieces de la frise chronologique (2005 -> 2046)",
+                    EXHIBITS.len()
+                ),
+                "en version officielle ou levez la censure avec ?lore=1 !".into(),
             ],
         )
         .blank();
@@ -110,11 +122,254 @@ fn home_screen(ctx: &RouteContext<'_>) -> ScreenResult {
         })
         .collect();
     tui.commands(&cmds).blank().footer(&format!(
-        "Likes: {} | Terminal: {} | Web: {} | Votes: {} | ?ansi=0 sans couleur",
+        "Likes: {} | Pieces: {} | Terminal: {} | Web: {} | ?ansi=0 sans couleur",
         snap.likes,
+        EXHIBITS.len(),
         snap.curl_hits,
-        snap.web_hits,
-        snap.total_votes()
+        snap.web_hits
+    ));
+
+    ScreenResult::Text(Response::text(200, "OK", tui.build()))
+}
+
+fn frise_screen(ctx: &RouteContext<'_>) -> ScreenResult {
+    let lore = is_lore_mode(ctx);
+    let raw_wing = ctx
+        .req
+        .query_param("aile")
+        .or_else(|| ctx.req.query_param("wing"))
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all") && !s.eq_ignore_ascii_case("toutes"));
+
+    let selected_wing = match raw_wing {
+        Some(raw) => match Wing::parse(raw) {
+            Some(w) => Some(w),
+            None => {
+                let mut tui = Tui::new(ctx.ansi);
+                tui.alert(
+                    AlertKind::Error,
+                    &format!(
+                        "Aile '{raw}' inconnue. Valeurs valides : reliques, tech, ecologie, spatial."
+                    ),
+                )
+                .blank()
+                .commands(&[(
+                    format!("curl -sL {}/frise", ctx.base_url),
+                    "Afficher toutes les ailes de la frise".into(),
+                )]);
+                return ScreenResult::Text(Response::text(400, "Bad Request", tui.build()));
+            }
+        },
+        None => None,
+    };
+
+    let filtered: Vec<&Exhibit> = EXHIBITS
+        .iter()
+        .filter(|e| selected_wing.is_none_or(|w| e.wing == w))
+        .collect();
+
+    let mut tui = Tui::new(ctx.ansi);
+    if lore {
+        tui.banner(
+            "ARCHIVES DECLASSIFIEES — AN-TOINE",
+            "La veritable histoire — An -1 BA -> 41 AA (2005 -> 2046)",
+            &[],
+        );
+    } else {
+        tui.banner(
+            "FRISE CHRONOLOGIQUE — MUSEE 2046",
+            "Exposition permanente — Les Reussites de l'Humanite (2005 -> 2046)",
+            &[],
+        );
+    }
+
+    let filter_summary = match selected_wing {
+        Some(w) => format!("Aile : {} ({} pieces)", w.label(), filtered.len()),
+        None => format!("Toutes les ailes ({} pieces)", filtered.len()),
+    };
+    tui.blank().section(&filter_summary).blank();
+
+    for (idx, exhibit) in filtered.iter().enumerate() {
+        let has_next = idx + 1 < filtered.len();
+        if lore {
+            let date = format!("{}  ({})", exhibit.year, exhibit.aa_year);
+            let note = format!(
+                "[DECLASSIFIE] Dossier {} — Officiel barre : {}",
+                exhibit.id, exhibit.title_official
+            );
+            tui.timeline_entry(
+                &date,
+                exhibit.wing.label(),
+                exhibit.title_lore,
+                exhibit.lore_text,
+                Some(&note),
+                true,
+                has_next,
+            );
+        } else {
+            let note = format!(
+                "▓▓▓▓ ▓▓▓▓▓▓ ▓▓▓  Acces restreint — curl -sL \"{}/frise/{}?lore=1\"",
+                ctx.base_url, exhibit.id
+            );
+            tui.timeline_entry(
+                exhibit.year,
+                exhibit.wing.label(),
+                exhibit.title_official,
+                exhibit.official_text,
+                Some(&note),
+                false,
+                has_next,
+            );
+        }
+    }
+
+    let toggle_cmd = match (lore, selected_wing) {
+        (false, Some(w)) => (
+            format!("curl -sL \"{}/frise?aile={}&lore=1\"", ctx.base_url, w.id()),
+            "Lever la censure sur cette aile (Archives An-Toine)".into(),
+        ),
+        (false, None) => (
+            format!("curl -sL \"{}/frise?lore=1\"", ctx.base_url),
+            "Lever la censure sur toute la frise (Archives An-Toine)".into(),
+        ),
+        (true, Some(w)) => (
+            format!("curl -sL \"{}/frise?aile={}\"", ctx.base_url, w.id()),
+            "Revenir a l'histoire officielle pour cette aile".into(),
+        ),
+        (true, None) => (
+            format!("curl -sL {}/frise", ctx.base_url),
+            "Revenir a l'histoire officielle".into(),
+        ),
+    };
+
+    let lore_suffix = if lore { "&lore=1" } else { "" };
+    let detail_suffix = if lore { "?lore=1" } else { "" };
+    let first_id = filtered.first().map(|e| e.id).unwrap_or("2006");
+
+    let mut cmds = vec![
+        toggle_cmd,
+        (
+            format!("curl -sL \"{}/frise/{first_id}{detail_suffix}\"", ctx.base_url),
+            format!("Ouvrir le cartel detaille de {first_id}"),
+        ),
+        (
+            format!(
+                "curl -sL \"{}/frise?aile=reliques{lore_suffix}\"",
+                ctx.base_url
+            ),
+            "Filtrer par aile : reliques | tech | ecologie | spatial".into(),
+        ),
+        (format!("curl -sL {}", ctx.base_url), "Retour a l'accueil".into()),
+    ];
+    if selected_wing.is_some() {
+        let all_url = if lore {
+            format!("curl -sL \"{}/frise?lore=1\"", ctx.base_url)
+        } else {
+            format!("curl -sL {}/frise", ctx.base_url)
+        };
+        cmds.insert(2, (all_url, "Afficher toutes les ailes".into()));
+    }
+
+    tui.blank()
+        .commands(&cmds)
+        .blank()
+        .footer("Ailes: reliques, tech, ecologie, spatial | ?lore=1 archives | ?ansi=0");
+
+    ScreenResult::Text(Response::text(200, "OK", tui.build()))
+}
+
+fn frise_detail_screen(ctx: &RouteContext<'_>) -> ScreenResult {
+    let raw_id = ctx.params.get("id").map(String::as_str).unwrap_or("");
+    let lore = is_lore_mode(ctx);
+    let mut tui = Tui::new(ctx.ansi);
+
+    let Some(idx) = find_exhibit_index(raw_id) else {
+        let ids: Vec<&str> = EXHIBITS.iter().map(|e| e.id).collect();
+        tui.alert(
+            AlertKind::Error,
+            &format!("Piece '{raw_id}' introuvable dans la frise."),
+        )
+        .blank()
+        .box_section("Annees disponibles", &[ids.join(", ")])
+        .blank()
+        .commands(&[(
+            format!("curl -sL {}/frise", ctx.base_url),
+            "Parcourir toute la frise chronologique".into(),
+        )]);
+        return ScreenResult::Text(Response::text(404, "Not Found", tui.build()));
+    };
+
+    let exhibit = &EXHIBITS[idx];
+    if lore {
+        tui.banner(
+            &format!("DOSSIER DECLASSIFIE N° {}", exhibit.id),
+            &format!("{} ({}) — {}", exhibit.year, exhibit.aa_year, exhibit.wing.label()),
+            &[],
+        )
+        .blank()
+        .alert(
+            AlertKind::Info,
+            &format!("Titre officiel barre : {}", exhibit.title_official),
+        )
+        .blank()
+        .box_section(
+            exhibit.title_lore,
+            &[exhibit.lore_text.into()],
+        );
+    } else {
+        tui.banner(
+            &format!("CARTEL DE MUSEE — INV. {}", exhibit.id),
+            &format!("{} — {}", exhibit.year, exhibit.wing.label()),
+            &[],
+        )
+        .blank()
+        .box_section(
+            exhibit.title_official,
+            &[
+                exhibit.official_text.into(),
+                String::new(),
+                "▓▓▓▓▓▓ ▓▓▓▓▓▓▓▓▓ ▓▓▓▓   [ACCES RESTREINT]".into(),
+            ],
+        );
+    }
+
+    let suffix = if lore { "?lore=1" } else { "" };
+    let mut cmds = Vec::new();
+    if lore {
+        cmds.push((
+            format!("curl -sL {}/frise/{}", ctx.base_url, exhibit.id),
+            "Revenir au cartel officiel".into(),
+        ));
+    } else {
+        cmds.push((
+            format!("curl -sL \"{}/frise/{}?lore=1\"", ctx.base_url, exhibit.id),
+            "Lever la censure sur cette piece (Archives An-Toine)".into(),
+        ));
+    }
+    if idx > 0 {
+        let prev = &EXHIBITS[idx - 1];
+        cmds.push((
+            format!("curl -sL \"{}/frise/{}{suffix}\"", ctx.base_url, prev.id),
+            format!("Piece precedente : {} ({})", prev.year, prev.id),
+        ));
+    }
+    if idx + 1 < EXHIBITS.len() {
+        let next = &EXHIBITS[idx + 1];
+        cmds.push((
+            format!("curl -sL \"{}/frise/{}{suffix}\"", ctx.base_url, next.id),
+            format!("Piece suivante : {} ({})", next.year, next.id),
+        ));
+    }
+    cmds.push((
+        format!("curl -sL \"{}/frise{suffix}\"", ctx.base_url),
+        "Retour a la frise complete".into(),
+    ));
+
+    tui.blank().commands(&cmds).blank().footer(&format!(
+        "Piece {}/{} | Aile : {} | ?ansi=0 sans couleur",
+        idx + 1,
+        EXHIBITS.len(),
+        exhibit.wing.label()
     ));
 
     ScreenResult::Text(Response::text(200, "OK", tui.build()))
@@ -129,8 +384,8 @@ fn about_screen(ctx: &RouteContext<'_>) -> ScreenResult {
             &[
                 "Un seul binaire statique Rust (FROM scratch) sert a la fois :".into(),
                 "  * Le frontend Angular pre-compresse en gzip pour les navigateurs".into(),
-                "  * Les ecrans terminal 80 colonnes UTF-8 pour curl".into(),
-                "  * L'API /api/* partageant le meme etat en memoire".into(),
+                "  * La frise chronologique et les ecrans 80 cols UTF-8 pour curl".into(),
+                "  * L'API /api/* partageant les likes et statistiques en direct".into(),
             ],
         )
         .blank()
@@ -144,173 +399,11 @@ fn about_screen(ctx: &RouteContext<'_>) -> ScreenResult {
         )
         .blank()
         .commands(&[
-            (format!("curl -sL {}/quiz", ctx.base_url), "Passer au quiz interactif".into()),
+            (format!("curl -sL {}/frise", ctx.base_url), "Explorer la frise chronologique".into()),
             (format!("curl -sL {}", ctx.base_url), "Retour a l'accueil".into()),
         ]);
 
     ScreenResult::Text(Response::text(200, "OK", tui.build()))
-}
-
-fn quiz_list_screen(ctx: &RouteContext<'_>) -> ScreenResult {
-    let snap = ctx.state.snapshot();
-    let mut tui = Tui::new(ctx.ansi);
-    tui.banner("QUIZ INTERACTIF", "Repondez depuis curl ou depuis le site web", &[])
-        .blank();
-
-    let rows: Vec<Vec<String>> = snap
-        .questions
-        .iter()
-        .map(|q| {
-            let votes: u64 = q.options.iter().map(|o| o.votes).sum();
-            vec![
-                format!("#{}", q.id),
-                q.prompt.to_string(),
-                format!("{votes} vote(s)"),
-            ]
-        })
-        .collect();
-
-    tui.table(&["ID", "Question", "Votes"], &rows)
-        .blank()
-        .commands(&[
-            (
-                format!("curl -sL {}/quiz/1", ctx.base_url),
-                "Voir les choix de la question 1".into(),
-            ),
-            (
-                format!("curl -sL -d \"reponse=b\" {}/quiz/1", ctx.base_url),
-                "Voter directement pour l'option b sur la question 1".into(),
-            ),
-            (
-                format!("curl -sL {}/stats", ctx.base_url),
-                "Voir les resultats en direct".into(),
-            ),
-        ]);
-
-    ScreenResult::Text(Response::text(200, "OK", tui.build()))
-}
-
-fn quiz_detail_screen(ctx: &RouteContext<'_>) -> ScreenResult {
-    let id: u32 = ctx
-        .params
-        .get("id")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    let snap = ctx.state.snapshot();
-    let mut tui = Tui::new(ctx.ansi);
-
-    let Some(q) = snap.questions.iter().find(|q| q.id == id) else {
-        tui.alert(AlertKind::Error, &format!("Question #{id} introuvable."))
-            .blank()
-            .commands(&[(
-                format!("curl -sL {}/quiz", ctx.base_url),
-                "Lister toutes les questions".into(),
-            )]);
-        return ScreenResult::Text(Response::text(404, "Not Found", tui.build()));
-    };
-
-    let total: u64 = q.options.iter().map(|o| o.votes).sum();
-    tui.banner(&format!("QUESTION #{}", q.id), q.prompt, &[])
-        .blank();
-
-    let rows: Vec<Vec<String>> = q
-        .options
-        .iter()
-        .map(|o| vec![o.key.to_uppercase(), o.label.to_string(), o.votes.to_string()])
-        .collect();
-    tui.table(&["Choix", "Proposition", "Votes"], &rows).blank();
-
-    for opt in &q.options {
-        tui.progress_bar(&format!("Option {}", opt.key.to_uppercase()), opt.votes, total);
-    }
-
-    tui.blank().commands(&[
-        (
-            format!("curl -sL -d \"reponse=a\" {}/quiz/{}", ctx.base_url, q.id),
-            "Voter pour l'option A (remplacez a par b ou c)".into(),
-        ),
-        (
-            format!("curl -sL {}/quiz", ctx.base_url),
-            "Retour a la liste des questions".into(),
-        ),
-    ]);
-
-    ScreenResult::Text(Response::text(200, "OK", tui.build()))
-}
-
-fn quiz_vote_screen(ctx: &RouteContext<'_>) -> ScreenResult {
-    let id: u32 = ctx
-        .params
-        .get("id")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    let fields = ctx.req.form_fields();
-    let choice = fields
-        .get("reponse")
-        .or_else(|| fields.get("answer"))
-        .or_else(|| fields.get("choice"))
-        .map(String::as_str)
-        .unwrap_or("");
-
-    let mut tui = Tui::new(ctx.ansi);
-    match ctx.state.submit_answer(id, choice, "curl") {
-        Ok(outcome) => {
-            let verdict = if outcome.is_correct {
-                format!(
-                    "Bonne reponse ! '{}' ({}) enregistree.",
-                    outcome.chosen_key, outcome.chosen_label
-                )
-            } else {
-                format!(
-                    "Vote '{}' ({}) enregistre. Essayez une autre piste !",
-                    outcome.chosen_key, outcome.chosen_label
-                )
-            };
-
-            tui.banner(
-                &format!("VOTE ENREGISTRE - QUESTION #{}", outcome.question_id),
-                "Modification partagee en direct sur le terminal et sur le web",
-                &[],
-            )
-            .blank()
-            .alert(AlertKind::Success, &verdict)
-            .blank();
-
-            let snap = ctx.state.snapshot();
-            if let Some(q) = snap.questions.iter().find(|q| q.id == outcome.question_id) {
-                tui.section("Repartition mise a jour").blank();
-                for opt in &q.options {
-                    tui.progress_bar(
-                        &format!("{} - {}", opt.key.to_uppercase(), opt.label),
-                        opt.votes,
-                        outcome.total_votes,
-                    );
-                }
-            }
-
-            tui.blank().commands(&[
-                (
-                    format!("curl -sL {}/stats", ctx.base_url),
-                    "Voir les statistiques globales".into(),
-                ),
-                (
-                    format!("curl -sL {}/api/state", ctx.base_url),
-                    "Verifier le meme etat en JSON (consomme par Angular)".into(),
-                ),
-            ]);
-
-            ScreenResult::Text(Response::text(200, "OK", tui.build()))
-        }
-        Err(err) => {
-            tui.alert(AlertKind::Error, &err)
-                .blank()
-                .commands(&[(
-                    format!("curl -sL -d \"reponse=b\" {}/quiz/1", ctx.base_url),
-                    "Exemple de requete POST valide".into(),
-                )]);
-            ScreenResult::Text(Response::text(400, "Bad Request", tui.build()))
-        }
-    }
 }
 
 fn stats_screen(ctx: &RouteContext<'_>) -> ScreenResult {
@@ -318,37 +411,34 @@ fn stats_screen(ctx: &RouteContext<'_>) -> ScreenResult {
     let mut tui = Tui::new(ctx.ansi);
 
     tui.banner("STATISTIQUES EN DIRECT", "Etat partage entre Angular et curl", &[])
+        .blank()
+        .box_section(
+            "Resume temps reel",
+            &[
+                format!("Likes (web + terminal)   : {}", snap.likes),
+                format!("Requetes terminal (curl) : {}", snap.curl_hits),
+                format!("Requetes navigateur      : {}", snap.web_hits),
+                format!("Pieces dans la frise     : {}", EXHIBITS.len()),
+            ],
+        )
+        .blank()
+        .section("Repartition de la frise par aile")
         .blank();
 
-    let last = snap
-        .last_action
-        .as_deref()
-        .unwrap_or("Aucune interaction enregistree pour le moment.");
-
-    tui.box_section(
-        "Resume temps reel",
-        &[
-            format!("Likes (web + terminal)   : {}", snap.likes),
-            format!("Requetes terminal (curl) : {}", snap.curl_hits),
-            format!("Requetes navigateur      : {}", snap.web_hits),
-            format!("Total des votes          : {}", snap.total_votes()),
-            format!("Derniere action          : {last}"),
-        ],
-    )
-    .blank()
-    .section("Progression par question")
-    .blank();
-
-    let total_all = snap.total_votes().max(1);
-    for q in &snap.questions {
-        let q_votes: u64 = q.options.iter().map(|o| o.votes).sum();
-        tui.progress_bar(&format!("Question #{}", q.id), q_votes, total_all);
+    let total_exhibits = EXHIBITS.len() as u64;
+    for wing in Wing::ALL {
+        let count = EXHIBITS.iter().filter(|e| e.wing == wing).count() as u64;
+        tui.progress_bar(wing.label(), count, total_exhibits);
     }
 
     tui.blank().commands(&[
         (
-            format!("curl -sL -d \"reponse=b\" {}/quiz/1", ctx.base_url),
-            "Enregistrer un vote puis relancer /stats".into(),
+            format!("curl -sL -X POST {}/likes", ctx.base_url),
+            "Ajouter un like puis relancer /stats".into(),
+        ),
+        (
+            format!("curl -sL {}/frise", ctx.base_url),
+            "Parcourir la frise chronologique".into(),
         ),
         (format!("curl -sL {}", ctx.base_url), "Retour a l'accueil".into()),
     ]);
@@ -366,19 +456,19 @@ fn demo_anim_screen(ctx: &RouteContext<'_>) -> ScreenResult {
         let mut header = Tui::new(ansi);
         header
             .banner(
-                "PANACHE - STREAMING HTTP",
-                "Animation progressive sur 80 colonnes (< 3s)",
+                "VOYAGE ECLAIR 2006 -> 2046",
+                "Streaming HTTP progressif sur 80 colonnes (< 3s)",
                 ASCII_LOGO,
             )
             .blank();
         write_chunk(stream, header.build().as_bytes())?;
 
         let steps = [
-            "Initialisation du serveur statique Rust (FROM scratch)",
-            "Chargement du bundle Angular pre-compresse (gzip)",
-            "Synchronisation de l'etat partage web + terminal",
-            "Verification de la mise en page 80 colonnes UTF-8",
-            "Pret pour le jury !",
+            "2006 : Naissance de la Nuit de l'Info & 3G",
+            "2016 : AlphaGo & Ondes Gravitationnelles",
+            "2026 : Quantique, Fusion & 20e Nuit de l'Info",
+            "2036 : Internet Quantique Mondial",
+            "2046 : Inauguration du Musee des Reussites !",
         ];
 
         for (idx, label) in steps.iter().enumerate() {
@@ -389,11 +479,10 @@ fn demo_anim_screen(ctx: &RouteContext<'_>) -> ScreenResult {
         }
 
         let mut end = Tui::new(ansi);
-        end.blank()
-            .alert(
-                AlertKind::Success,
-                &format!("Animation terminee ! Revenez a l'accueil : curl -sL {base_url}"),
-            );
+        end.blank().alert(
+            AlertKind::Success,
+            &format!("Voyage termine ! Explorez la frise : curl -sL {base_url}/frise"),
+        );
         write_chunk(stream, end.build().as_bytes())?;
         end_chunked(stream)
     }))
@@ -404,10 +493,7 @@ fn likes_get_screen(ctx: &RouteContext<'_>) -> ScreenResult {
     let mut tui = Tui::new(ctx.ansi);
     tui.banner("LIKES PARTAGES", "Synchronises entre le web et curl", &[])
         .blank()
-        .box_section(
-            "Total actuel",
-            &[format!("Likes : {likes}")],
-        )
+        .box_section("Total actuel", &[format!("Likes : {likes}")])
         .blank()
         .commands(&[
             (
@@ -451,12 +537,16 @@ fn likes_inc_screen(ctx: &RouteContext<'_>) -> ScreenResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::http::Request;
+    use crate::http::{parse_urlencoded, Request};
     use crate::state::SharedState;
     use crate::tui::{strip_ansi, visual_width, MAX_COLS};
     use std::collections::HashMap;
 
-    fn req(method: &str, path: &str, body: &str) -> Request {
+    fn req(method: &str, target: &str, body: &str) -> Request {
+        let (path, raw_query) = match target.split_once('?') {
+            Some((p, q)) => (p, q),
+            None => (target, ""),
+        };
         let mut headers = HashMap::new();
         headers.insert("user-agent".into(), "curl/8.7.1".into());
         headers.insert("accept".into(), "*/*".into());
@@ -464,7 +554,7 @@ mod tests {
         Request {
             method: method.into(),
             path: path.into(),
-            query: HashMap::new(),
+            query: parse_urlencoded(raw_query),
             headers,
             body: body.as_bytes().to_vec(),
         }
@@ -477,32 +567,38 @@ mod tests {
         let cases = [
             ("GET", "/", ""),
             ("GET", "/about", ""),
-            ("GET", "/quiz", ""),
-            ("GET", "/quiz/1", ""),
-            ("POST", "/quiz/1", "reponse=b"),
+            ("GET", "/frise", ""),
+            ("GET", "/frise?lore=1", ""),
+            ("GET", "/frise?aile=tech", ""),
+            ("GET", "/frise?aile=spatial&lore=1", ""),
+            ("GET", "/frise?aile=inconnue", ""),
+            ("GET", "/frise/2006", ""),
+            ("GET", "/frise/2025", ""),
+            ("GET", "/frise/2046?lore=1", ""),
+            ("GET", "/frise/9999", ""),
             ("GET", "/likes", ""),
             ("POST", "/likes", ""),
             ("GET", "/stats", ""),
             ("GET", "/inconnue", ""),
         ];
 
-        for (method, path, body) in cases {
-            let result = router.dispatch(&req(method, path, body), &state);
+        for (method, target, body) in cases {
+            let result = router.dispatch(&req(method, target, body), &state);
             let ScreenResult::Text(resp) = result else {
-                panic!("Expected static text response for {method} {path}");
+                panic!("Expected static text response for {method} {target}");
             };
             assert_eq!(resp.content_type, "text/plain; charset=utf-8");
             let text = String::from_utf8(resp.body).expect("valid UTF-8");
             let lower = text.to_ascii_lowercase();
-            assert!(!lower.contains("<html"), "HTML found in {method} {path}");
-            assert!(!lower.contains("<!doctype"), "DOCTYPE found in {method} {path}");
-            assert!(!lower.contains("<div"), "<div> found in {method} {path}");
+            assert!(!lower.contains("<html"), "HTML found in {method} {target}");
+            assert!(!lower.contains("<!doctype"), "DOCTYPE found in {method} {target}");
+            assert!(!lower.contains("<div"), "<div> found in {method} {target}");
 
             for (idx, line) in text.lines().enumerate() {
                 let w = visual_width(line);
                 assert!(
                     w <= MAX_COLS,
-                    "{method} {path} line {} has width {} > {}: {:?}",
+                    "{method} {target} line {} has width {} > {}: {:?}",
                     idx + 1,
                     w,
                     MAX_COLS,
@@ -511,8 +607,12 @@ mod tests {
             }
         }
 
-        // Verify POST mutated shared state
-        assert_eq!(state.snapshot().total_votes(), 1);
+        // Verify POST /likes mutated shared state and /quiz is removed (404)
         assert_eq!(state.likes(), 1);
+        let ScreenResult::Text(quiz_resp) = router.dispatch(&req("GET", "/quiz", ""), &state)
+        else {
+            panic!("Expected 404 text for /quiz");
+        };
+        assert_eq!(quiz_resp.status, 404);
     }
 }

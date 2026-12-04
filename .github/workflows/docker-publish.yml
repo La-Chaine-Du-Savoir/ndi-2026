@@ -17,8 +17,20 @@ permissions:
 
 jobs:
   docker:
-    name: Build & Push (GHCR + Hyperfluid)
+    name: Build & Push (${{ matrix.variant }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            assets_dir: assets
+            default_tag: latest
+            ref_tag_rule: type=ref,event=tag
+          - variant: lite
+            assets_dir: assets-slow
+            default_tag: lite
+            ref_tag_rule: type=ref,event=tag,suffix=-lite
 
     steps:
       - name: Checkout repository
@@ -51,8 +63,8 @@ jobs:
           flavor: |
             latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=ref,event=tag
+            type=raw,value=${{ matrix.default_tag }},enable={{is_default_branch}}
+            ${{ matrix.ref_tag_rule }}
 
       - name: Build and push Docker image
         id: build
@@ -61,10 +73,12 @@ jobs:
           context: .
           file: ./Dockerfile
           push: true
+          build-args: |
+            ASSETS_DIR=${{ matrix.assets_dir }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.variant }}
           provenance: false
           sbom: false
 
@@ -79,7 +93,7 @@ jobs:
       - name: Write job summary
         run: |
           {
-            echo "### Image publiée (GHCR + Hyperfluid)"
+            echo "### Image publiée : \`${{ matrix.variant }}\` (\`ASSETS_DIR=${{ matrix.assets_dir }}\`)"
             echo ""
             echo "**Tags :**"
             echo '```'

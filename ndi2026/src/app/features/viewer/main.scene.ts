@@ -1,6 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, HemisphereLight, PointLight, Scene } from 'three';
 import { Actor } from '../../three-objects/actor';
 import { ExhibitModelOptions, Museum } from '../../three-objects/museum';
+import { assetUrl } from '../../utils/assets';
 
 const ACTOR_SCALE = 1.5; // taille d'Antoine (1 = taille du fichier .glb)
 
@@ -21,7 +22,7 @@ const EXHIBIT_MODELS: { exhibitId: string; url: string; options?: ExhibitModelOp
   // 2022 : « Le Gouverneur à la Guitare »
   {
     exhibitId: '2022',
-    url: 'assets/models/Guitare.glb',
+    url: assetUrl('models/Guitare.glb'),
     options: {
       size: 1.3,
       // Debout, manche vers le haut et cordes tournées vers le centre de l'allée (+Z) :
@@ -48,6 +49,7 @@ export function createMainScene(scene: Scene): { actor: Actor; museum: Museum } 
   scene.add(museum);
   void museum.loadPedestals('assets/models/Piedestal.glb'); // remplace les socles de secours
   void museum.loadFrames('assets/models/Cadre.glb', frameImageUrl); // cadres + images au-dessus des piédestaux
+
   for (const { exhibitId, url, options } of EXHIBIT_MODELS) {
     void museum.loadExhibitModel(exhibitId, url, options);
   }
@@ -63,7 +65,7 @@ export function createMainScene(scene: Scene): { actor: Actor; museum: Museum } 
   actor.add(lantern);
 
   scene.add(actor);
-  void actor.load('assets/models/antoine.glb');
+  void actor.load(assetUrl('models/antoine.glb'));
 
   return { actor, museum };
 }
