@@ -54,6 +54,20 @@ pub fn build_router() -> CurlRouter {
         )
         .add(
             "GET",
+            "/likes",
+            "curl -sL {base}/likes",
+            "Afficher le nombre de likes partage web et terminal",
+            likes_get_screen,
+        )
+        .add(
+            "POST",
+            "/likes",
+            "curl -sL -X POST {base}/likes",
+            "Ajouter un like (+1, visible web + terminal)",
+            likes_inc_screen,
+        )
+        .add(
+            "GET",
             "/stats",
             "curl -sL {base}/stats",
             "Statistiques en direct partagees web et curl",
@@ -80,7 +94,7 @@ fn home_screen(ctx: &RouteContext<'_>) -> ScreenResult {
             &[
                 "Cette application repond en Angular dans un navigateur et en texte".into(),
                 "mis en page sur 80 colonnes lorsqu'elle est appelee avec curl.".into(),
-                "Les donnees et votes sont partages en direct entre les deux modes.".into(),
+                "Les donnees et likes sont partages en direct entre les deux modes.".into(),
             ],
         )
         .blank();
@@ -96,7 +110,8 @@ fn home_screen(ctx: &RouteContext<'_>) -> ScreenResult {
         })
         .collect();
     tui.commands(&cmds).blank().footer(&format!(
-        "Visites terminal: {} | Visites web: {} | Votes: {} | ?ansi=0 sans couleur",
+        "Likes: {} | Terminal: {} | Web: {} | Votes: {} | ?ansi=0 sans couleur",
+        snap.likes,
         snap.curl_hits,
         snap.web_hits,
         snap.total_votes()
@@ -313,6 +328,7 @@ fn stats_screen(ctx: &RouteContext<'_>) -> ScreenResult {
     tui.box_section(
         "Resume temps reel",
         &[
+            format!("Likes (web + terminal)   : {}", snap.likes),
             format!("Requetes terminal (curl) : {}", snap.curl_hits),
             format!("Requetes navigateur      : {}", snap.web_hits),
             format!("Total des votes          : {}", snap.total_votes()),
@@ -383,6 +399,55 @@ fn demo_anim_screen(ctx: &RouteContext<'_>) -> ScreenResult {
     }))
 }
 
+fn likes_get_screen(ctx: &RouteContext<'_>) -> ScreenResult {
+    let likes = ctx.state.likes();
+    let mut tui = Tui::new(ctx.ansi);
+    tui.banner("LIKES PARTAGES", "Synchronises entre le web et curl", &[])
+        .blank()
+        .box_section(
+            "Total actuel",
+            &[format!("Likes : {likes}")],
+        )
+        .blank()
+        .commands(&[
+            (
+                format!("curl -sL -X POST {}/likes", ctx.base_url),
+                "Ajouter un like (+1)".into(),
+            ),
+            (
+                format!("curl -sL {}/api/likes", ctx.base_url),
+                "Lire le total en JSON (API Angular)".into(),
+            ),
+            (format!("curl -sL {}", ctx.base_url), "Retour a l'accueil".into()),
+        ]);
+
+    ScreenResult::Text(Response::text(200, "OK", tui.build()))
+}
+
+fn likes_inc_screen(ctx: &RouteContext<'_>) -> ScreenResult {
+    let likes = ctx.state.increment_likes();
+    let mut tui = Tui::new(ctx.ansi);
+    tui.banner("LIKES PARTAGES", "Synchronises entre le web et curl", &[])
+        .blank()
+        .alert(
+            AlertKind::Success,
+            &format!("Like ajoute ! Nouveau total : {likes}"),
+        )
+        .blank()
+        .commands(&[
+            (
+                format!("curl -sL -X POST {}/likes", ctx.base_url),
+                "Ajouter un autre like (+1)".into(),
+            ),
+            (
+                format!("curl -sL {}/api/likes", ctx.base_url),
+                "Verifier en JSON (consomme par Angular)".into(),
+            ),
+        ]);
+
+    ScreenResult::Text(Response::text(200, "OK", tui.build()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,6 +480,8 @@ mod tests {
             ("GET", "/quiz", ""),
             ("GET", "/quiz/1", ""),
             ("POST", "/quiz/1", "reponse=b"),
+            ("GET", "/likes", ""),
+            ("POST", "/likes", ""),
             ("GET", "/stats", ""),
             ("GET", "/inconnue", ""),
         ];
@@ -446,5 +513,6 @@ mod tests {
 
         // Verify POST mutated shared state
         assert_eq!(state.snapshot().total_votes(), 1);
+        assert_eq!(state.likes(), 1);
     }
 }

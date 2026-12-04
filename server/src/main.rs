@@ -13,6 +13,7 @@ use router::{CurlRouter, ScreenResult};
 use state::SharedState;
 use std::env;
 use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -33,7 +34,8 @@ fn main() {
         std::process::exit(1);
     });
 
-    let state = Arc::new(SharedState::new());
+    let likes_file = resolve_likes_file();
+    let state = Arc::new(SharedState::with_likes_file(likes_file.clone()));
     let curl_router = Arc::new(screens::build_router());
     let (tx, rx) = mpsc::sync_channel::<TcpStream>(QUEUE_CAP);
     let rx = Arc::new(Mutex::new(rx));
@@ -51,10 +53,17 @@ fn main() {
         });
     }
 
-    eprintln!(
-        "ndi-server listening on http://{addr} ({} assets, {WORKERS} workers)",
-        ASSETS.len()
-    );
+    match &likes_file {
+        Some(path) => eprintln!(
+            "ndi-server listening on http://{addr} ({} assets, {WORKERS} workers, likes={})",
+            ASSETS.len(),
+            path.display()
+        ),
+        None => eprintln!(
+            "ndi-server listening on http://{addr} ({} assets, {WORKERS} workers, likes=ram)",
+            ASSETS.len()
+        ),
+    }
 
     for stream in listener.incoming().flatten() {
         if let Err(TrySendError::Full(mut s)) = tx.try_send(stream) {
@@ -127,6 +136,14 @@ fn handle_api(req: &Request, state: &SharedState) -> Response {
     match (req.method.as_str(), req.path.as_str()) {
         ("GET" | "HEAD", "/api/health") => Response::json(200, "OK", "{\"status\":\"ok\"}"),
         ("GET" | "HEAD", "/api/state") => Response::json(200, "OK", state.to_json()),
+        ("GET" | "HEAD", "/api/likes") => {
+            Response::json(200, "OK", format!("{{\"likes\":{}}}", state.likes()))
+        }
+        ("POST", "/api/likes" | "/api/likes/increment") => Response::json(
+            200,
+            "OK",
+            format!("{{\"likes\":{}}}", state.increment_likes()),
+        ),
         ("POST", path) if path.starts_with("/api/quiz/") => {
             let id_str = path.trim_start_matches("/api/quiz/");
             let Ok(id) = id_str.parse::<u32>() else {
@@ -197,4 +214,19 @@ fn install_signal_handlers() {
         signal(SIGTERM, handle_shutdown);
     }
 }
+
+fn resolve_likes_file() -> Option<PathBuf> {
+    if let Ok(val) = env::var("LIKES_FILE") {
+        let trimmed = val.trim();
+        if !trimmed.is_empty() {
+            return Some(PathBuf::from(trimmed));
+        }
+    }
+    let default_dir = Path::new("/data");
+    if default_dir.is_dir() {
+        return Some(default_dir.join("likes.txt"));
+    }
+    None
+}
+
 

@@ -7,8 +7,9 @@ on:
   workflow_dispatch:
 
 env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  GHCR_REGISTRY: ghcr.io
+  HF_REGISTRY: la-chaine-du-savoir.rg.ndi.doit-mtp.fr
+  HF_IMAGE: default/ndi2026/ndi-2026
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ permissions:
 
 jobs:
   docker:
-    name: Build & Push (GHCR)
+    name: Build & Push (GHCR + Hyperfluid)
     runs-on: ubuntu-latest
 
     steps:
@@ -29,15 +30,24 @@ jobs:
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ${{ env.GHCR_REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Hyperfluid Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.HF_REGISTRY }}
+          username: ${{ secrets.HF_REGISTRY_USERNAME }}
+          password: ${{ secrets.HF_REGISTRY_PASSWORD }}
 
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: |
+            ${{ env.GHCR_REGISTRY }}/${{ github.repository }}
+            ${{ env.HF_REGISTRY }}/${{ env.HF_IMAGE }}
           flavor: |
             latest=false
           tags: |
@@ -58,10 +68,18 @@ jobs:
           provenance: false
           sbom: false
 
+      - name: Trigger Hyperfluid deploy webhook (optional)
+        env:
+          WEBHOOK_URL: ${{ secrets.HF_DEPLOY_WEBHOOK_URL }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$WEBHOOK_URL"
+          fi
+
       - name: Write job summary
         run: |
           {
-            echo "### Image publiée sur GHCR"
+            echo "### Image publiée (GHCR + Hyperfluid)"
             echo ""
             echo "**Tags :**"
             echo '```'
